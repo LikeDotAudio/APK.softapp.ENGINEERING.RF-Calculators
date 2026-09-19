@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VSWR to Reflected Power Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+}
+.header { margin-bottom: 20px; }
+.desc-box {
+    border-left: 4px solid var(--accent-blue);
+    background: var(--card-bg);
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 0 4px 4px 0;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+@media(max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+}
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.control-group { margin-bottom: 15px; }
+.control-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 0.95em;
+}
+.control-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] {
+    width: 90px;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    color: var(--text-main);
+    padding: 5px;
+    border-radius: 4px;
+}
+.kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 20px;
+}
+.kpi-cell {
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    padding: 15px;
+    border-radius: 6px;
+    text-align: center;
+}
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-bottom: 5px;
+}
+.kpi-value {
+    font-family: monospace;
+    font-size: 1.3em;
+    color: var(--accent-cyan);
+}
+.canvas-wrapper {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+}
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.formula-section {
+    margin-top: 20px;
+    padding: 15px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    font-family: monospace;
+    color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>VSWR to Reflected Power Calculator</h1>
+</div>
+<div class="desc-box">
+    Calculates reflected power, mismatch loss, and return loss from VSWR and forward power.
+</div>
+<div class="grid">
+    <div class="card controls-card">
+        <h2>Controls</h2>
+        <div id="controls-container"></div>
+        <div class="kpi-grid" id="kpi-container"></div>
+    </div>
+    
+    <div class="card visualization-card">
+        <h2>Visualization</h2>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+<div class="formula-section">
+    <strong>Formula:</strong> Reflected = Fwd * ((VSWR-1)/(VSWR+1))^2 | Return Loss = -20*log10(Gamma)
+</div>
+
+<script>
+const canvas = document.getElementById('vizCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+const controls = [{"id": "vswr", "label": "VSWR (:1)", "min": 1.0, "max": 10.0, "step": 0.05, "default": 1.5}, {"id": "fwd", "label": "Forward Power (W)", "min": 1, "max": 100000, "step": 10, "default": 1000}];
+const kpis = [{"id": "refl", "label": "Reflected (W)"}, {"id": "rl", "label": "Return Loss (dB)"}, {"id": "trans", "label": "Transmitted (%)"}];
+const controlsContainer = document.getElementById('controls-container');
+const kpiContainer = document.getElementById('kpi-container');
+let state = {};
+window.calcData = {};
+
+controls.forEach(ctrl => {
+    state[ctrl.id] = ctrl.default;
+    const group = document.createElement('div');
+    group.className = 'control-group';
+    
+    const header = document.createElement('div');
+    header.className = 'control-header';
+    header.innerHTML = `<span>${ctrl.label}</span><span id="label-${ctrl.id}">${ctrl.default}</span>`;
+    
+    const inputWrapper = document.createElement('div');
+    inputWrapper.className = 'control-input';
+    
+    let extraAttrs = "";
+    if (ctrl.options) extraAttrs = "style='display:none;'";
+    
+    let selectHtml = "";
+    if (ctrl.options) {
+        selectHtml = `<select id="sel-${ctrl.id}" style="flex:1; background:var(--bg-dark); color:white; border:1px solid var(--card-border); padding:5px;">`;
+        ctrl.options.forEach((opt, idx) => {
+            selectHtml += `<option value="${idx}">${opt.name}</option>`;
+        });
+        selectHtml += `</select>`;
+    }
+    
+    inputWrapper.innerHTML = selectHtml + `
+        <input type="range" id="slider-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+        <input type="number" id="num-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+    `;
+    
+    group.appendChild(header);
+    group.appendChild(inputWrapper);
+    controlsContainer.appendChild(group);
+    
+    const sync = (val) => {
+        let v = parseFloat(val);
+        if(isNaN(v)) return;
+        if(v < ctrl.min) v = ctrl.min;
+        if(v > ctrl.max) v = ctrl.max;
+        document.getElementById(`slider-${ctrl.id}`).value = v;
+        if (!ctrl.options) document.getElementById(`num-${ctrl.id}`).value = v;
+        state[ctrl.id] = v;
+        document.getElementById(`label-${ctrl.id}`).textContent = ctrl.options ? ctrl.options[v].name : v;
+        updateValues();
+    };
+    
+    if (ctrl.options) {
+        document.getElementById(`sel-${ctrl.id}`).onchange = (e) => sync(e.target.value);
+    } else {
+        document.getElementById(`slider-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+        document.getElementById(`num-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+    }
+});
+
+kpis.forEach(kpi => {
+    const cell = document.createElement('div');
+    cell.className = 'kpi-cell';
+    cell.innerHTML = `<div class="kpi-label">${kpi.label}</div><div class="kpi-value" id="kpi-${kpi.id}">-</div>`;
+    kpiContainer.appendChild(cell);
+});
+
+function updateValues() {
+    
+            const gamma = (state.vswr - 1) / (state.vswr + 1);
+            const rho2 = gamma * gamma;
+            const refl = state.fwd * rho2;
+            const rl = state.vswr === 1 ? Infinity : -20 * Math.log10(gamma);
+            const trans = (1 - rho2) * 100;
+            
+            document.getElementById('kpi-refl').textContent = refl.toFixed(1);
+            document.getElementById('kpi-rl').textContent = rl === Infinity ? '∞' : rl.toFixed(2);
+            document.getElementById('kpi-trans').textContent = trans.toFixed(2) + '%';
+            window.calcData = { fwd: state.fwd, refl, trans };
+        
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+            const w = canvas.width, h = canvas.height;
+            const cx = w/2, cy = h/2, r = Math.min(w, h)/3;
+            
+            const refRatio = window.calcData.refl / window.calcData.fwd;
+            const transRatio = 1 - refRatio;
+            
+            const startAng = -0.5 * Math.PI;
+            const transEnd = startAng + transRatio * 2 * Math.PI;
+            
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, startAng, transEnd);
+            ctx.fillStyle = '#10b981'; ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, transEnd, startAng + 2*Math.PI);
+            ctx.fillStyle = '#f43f5e'; ctx.fill();
+            
+            ctx.fillStyle = '#f8fafc'; ctx.font = '14px monospace'; ctx.textAlign='center';
+            ctx.fillText('Transmitted: ' + window.calcData.trans.toFixed(1) + '%', cx, cy + r + 20);
+        
+}
+
+// Initialize
+setTimeout(() => { resizeCanvas(); updateValues(); }, 50);
+</script>
+</body>
+</html>

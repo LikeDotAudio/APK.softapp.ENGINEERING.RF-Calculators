@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dBuV to dBm Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body { background-color: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 2rem; line-height: 1.5; }
+header { margin-bottom: 2rem; }
+h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+.desc-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; color: var(--text-muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.input-row { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace;}
+select { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 6px; text-align: center; }
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 6px; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 8px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>dBµV to dBm Calculator</h1>
+    <div class="desc-box">
+        Converts voltage level (dBµV) to power level (dBm) for a given system impedance. 
+        dBµV is often used in EMC/EMI and receiver sensitivity measurements.
+    </div>
+</header>
+
+<div class="grid">
+    <div class="card">
+        <h3>Input Levels</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Voltage Level (dBµV)</label>
+            </div>
+            <div class="input-row">
+                <input type="range" id="dbuvSlider" min="0" max="140" step="0.1" value="107">
+                <input type="number" id="dbuvInput" min="-50" max="200" step="0.1" value="107">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>System Impedance (Z)</label>
+            </div>
+            <div class="input-row">
+                <select id="zSelect">
+                    <option value="50">50 &Omega;</option>
+                    <option value="75">75 &Omega;</option>
+                    <option value="600">600 &Omega;</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Power (dBm)</div>
+                <div class="kpi-value" id="kpiDbm">0.00</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Voltage (Vrms)</div>
+                <div class="kpi-value" id="kpiVrms">0.224</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Power (mW)</div>
+                <div class="kpi-value" id="kpiMw">1.000</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Signal Level Meter</h3>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-box">
+    P<sub>(dBm)</sub> = V<sub>(dBµV)</sub> - 10 &times; log<sub>10</sub>(Z) - 90<br>
+    V<sub>rms</sub> = 10<sup>((V<sub>(dBµV)</sub> - 120) / 20)</sup>
+</div>
+
+<script>
+    const dbuvSlider = document.getElementById('dbuvSlider');
+    const dbuvInput = document.getElementById('dbuvInput');
+    const zSelect = document.getElementById('zSelect');
+    
+    const kpiDbm = document.getElementById('kpiDbm');
+    const kpiVrms = document.getElementById('kpiVrms');
+    const kpiMw = document.getElementById('kpiMw');
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        update();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function sync(e) {
+        let val = parseFloat(e.target.value);
+        if(isNaN(val)) return;
+        if(e.target === dbuvSlider) dbuvInput.value = val;
+        if(e.target === dbuvInput) dbuvSlider.value = val;
+        update();
+    }
+
+    dbuvSlider.addEventListener('input', sync);
+    dbuvInput.addEventListener('input', sync);
+    zSelect.addEventListener('change', update);
+
+    function formatNum(num) {
+        if(num < 0.001 || num > 9999) return num.toExponential(3);
+        return num.toFixed(3).replace(/\.?0+$/, '');
+    }
+
+    function update() {
+        let dbuv = parseFloat(dbuvInput.value);
+        if(isNaN(dbuv)) dbuv = 0;
+        let Z = parseFloat(zSelect.value);
+        
+        let dbm = dbuv - 10 * Math.log10(Z) - 90;
+        let vrms = Math.pow(10, (dbuv - 120) / 20);
+        let mw = Math.pow(10, dbm / 10);
+
+        kpiDbm.textContent = dbm.toFixed(2);
+        kpiVrms.textContent = formatNum(vrms);
+        kpiMw.textContent = formatNum(mw);
+
+        drawCanvas(dbuv, dbm);
+    }
+
+    function drawCanvas(dbuv, dbm) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h - 40;
+        const radius = Math.min(w/2, h) - 60;
+
+        // Meter background
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, Math.PI, 0);
+        ctx.lineWidth = 20;
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+
+        // Meter color gradient
+        let grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
+        grad.addColorStop(0, '#10b981'); // Green
+        grad.addColorStop(0.5, '#f59e0b'); // Amber
+        grad.addColorStop(1, '#f43f5e'); // Rose
+
+        let minDbuv = 0;
+        let maxDbuv = 140;
+        let norm = (dbuv - minDbuv) / (maxDbuv - minDbuv);
+        if(norm < 0) norm = 0;
+        if(norm > 1) norm = 1;
+        
+        let angle = Math.PI + (norm * Math.PI);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, Math.PI, angle);
+        ctx.lineWidth = 20;
+        ctx.strokeStyle = grad;
+        ctx.stroke();
+
+        // Ticks
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px system-ui';
+        ctx.textAlign = 'center';
+        for(let i=0; i<=4; i++) {
+            let tickNorm = i / 4;
+            let tickAngle = Math.PI + (tickNorm * Math.PI);
+            let tx = cx + (radius + 20) * Math.cos(tickAngle);
+            let ty = cy + (radius + 20) * Math.sin(tickAngle);
+            let val = minDbuv + tickNorm * (maxDbuv - minDbuv);
+            ctx.fillText(val, tx, ty);
+        }
+        ctx.fillText('dBµV', cx, cy - radius - 30);
+
+        // Needle
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (radius - 10) * Math.cos(angle), cy + (radius - 10) * Math.sin(angle));
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI*2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+
+        ctx.font = 'bold 20px monospace';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(dbm.toFixed(1) + ' dBm', cx, cy + 25);
+    }
+
+    resizeCanvas();
+</script>
+</body>
+</html>

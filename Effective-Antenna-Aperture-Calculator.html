@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Effective Antenna Aperture Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
+  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
+}
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+.header { margin-bottom: 20px; }
+.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
+.input-row { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
+input[type="number"] { width: 80px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
+.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-family: monospace; color: var(--accent-cyan); font-size: 1.25em; font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Effective Antenna Aperture</h1>
+</div>
+<div class="description-box">
+  Calculates the effective area (aperture) of an antenna to extract power from an incident electromagnetic wave, based on its gain and frequency.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Gain (G)</span><span id="g-val">30 dBi</span></div>
+      <div class="input-row">
+        <input type="range" id="g-slide" min="0" max="50" step="0.5" value="30">
+        <input type="number" id="g-num" min="0" max="50" step="0.5" value="30">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency (f)</span><span id="f-val">10 GHz</span></div>
+      <div class="input-row">
+        <input type="range" id="f-slide" min="0.1" max="100" step="0.1" value="10">
+        <input type="number" id="f-num" min="0.1" max="100" step="0.1" value="10">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Aperture Efficiency (η)</span><span id="e-val">0.6</span></div>
+      <div class="input-row">
+        <input type="range" id="e-slide" min="0.1" max="1.0" step="0.05" value="0.6">
+        <input type="number" id="e-num" min="0.1" max="1.0" step="0.05" value="0.6">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Effective Aperture (Ae)</div><div class="kpi-value" id="kpi-ae">0.00 m²</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Physical Aperture (A)</div><div class="kpi-value" id="kpi-ap">0.00 m²</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Wavelength (λ)</div><div class="kpi-value" id="kpi-wl">0.00 m</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Aperture Comparison</h3>
+    <div class="canvas-wrapper">
+      <canvas id="plot"></canvas>
+    </div>
+  </div>
+</div>
+<div class="formula-section">
+  <div class="formula">A_e = \frac{G \cdot \lambda^2}{4\pi}</div>
+  <p style="color: var(--text-muted); font-size: 0.9em;">A_phys = A_e / \eta</p>
+</div>
+<script>
+const c = 299792458;
+const gSlide = document.getElementById('g-slide'), gNum = document.getElementById('g-num'), gVal = document.getElementById('g-val');
+const fSlide = document.getElementById('f-slide'), fNum = document.getElementById('f-num'), fVal = document.getElementById('f-val');
+const eSlide = document.getElementById('e-slide'), eNum = document.getElementById('e-num'), eVal = document.getElementById('e-val');
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+
+function sync(src, dest, display, unit) {
+  dest.value = src.value;
+  display.innerText = `${src.value} ${unit}`;
+  update();
+}
+
+gSlide.oninput = () => sync(gSlide, gNum, gVal, 'dBi');
+gNum.oninput = () => sync(gNum, gSlide, gVal, 'dBi');
+fSlide.oninput = () => sync(fSlide, fNum, fVal, 'GHz');
+fNum.oninput = () => sync(fNum, fSlide, fVal, 'GHz');
+eSlide.oninput = () => sync(eSlide, eNum, eVal, '');
+eNum.oninput = () => sync(eNum, eSlide, eVal, '');
+
+function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+window.onresize = resize;
+
+function update() {
+  const g_db = parseFloat(gNum.value);
+  const f = parseFloat(fNum.value) * 1e9;
+  const eff = parseFloat(eNum.value);
+  
+  const g_lin = Math.pow(10, g_db / 10);
+  const lambda = c / f;
+  
+  const ae = (g_lin * Math.pow(lambda, 2)) / (4 * Math.PI);
+  const ap = ae / eff;
+  
+  document.getElementById('kpi-ae').innerText = ae.toExponential(2) + ' m²';
+  document.getElementById('kpi-ap').innerText = ap.toExponential(2) + ' m²';
+  document.getElementById('kpi-wl').innerText = lambda.toExponential(2) + ' m';
+  
+  draw(ae, ap);
+}
+
+function draw(ae, ap) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width, h = canvas.height;
+  
+  const cx = w/2, cy = h/2;
+  const maxArea = Math.max(ap, ae);
+  const scale = (Math.min(w, h)/2 - 20) / Math.sqrt(maxArea);
+  
+  const r_p = Math.sqrt(ap) * scale;
+  const r_e = Math.sqrt(ae) * scale;
+  
+  ctx.beginPath();
+  ctx.arc(cx, cy, r_p, 0, 2*Math.PI);
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(51, 65, 85, 0.5)';
+  ctx.fill(); ctx.stroke();
+  
+  ctx.beginPath();
+  ctx.arc(cx, cy, r_e, 0, 2*Math.PI);
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.3)';
+  ctx.fill(); ctx.stroke();
+  
+  ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center';
+  ctx.fillText('Physical', cx, cy - r_p - 5);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillText('Effective', cx, cy + r_e + 15);
+}
+resize();
+</script>
+</body>
+</html>

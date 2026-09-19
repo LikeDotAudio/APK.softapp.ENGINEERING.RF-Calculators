@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Target Gain Factor Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
+  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
+}
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+.header { margin-bottom: 20px; }
+.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
+.input-row { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
+input[type="number"] { width: 90px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
+.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-family: monospace; color: var(--accent-cyan); font-size: 1.25em; font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); margin: 5px 0;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Target Gain Factor (Gσ) Calculator</h1>
+</div>
+<div class="description-box">
+  Calculates the Target Gain Factor, representing the target's ability to direct energy back to the radar relative to an isotropic scatterer.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>RCS (σ) [m²]</span><span id="rcs-val">1 m²</span></div>
+      <div class="input-row">
+        <input type="range" id="rcs-slide" min="0.001" max="1000" step="0.001" value="1">
+        <input type="number" id="rcs-num" min="0.001" max="1000" step="0.001" value="1">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency [GHz]</span><span id="f-val">10 GHz</span></div>
+      <div class="input-row">
+        <input type="range" id="f-slide" min="1" max="40" step="0.1" value="10">
+        <input type="number" id="f-num" min="1" max="40" step="0.1" value="10">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Target Gain Factor (Linear)</div><div class="kpi-value" id="kpi-glin">0.0</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Target Gain Factor (dB)</div><div class="kpi-value" id="kpi-gdb">0.0</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Wavelength (m)</div><div class="kpi-value" id="kpi-wl">0.0</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Gσ (dB) vs Frequency</h3>
+    <div class="canvas-wrapper">
+      <canvas id="plot"></canvas>
+    </div>
+  </div>
+</div>
+<div class="formula-section">
+  <div class="formula">G_\sigma = \frac{4\pi \cdot \sigma}{\lambda^2}</div>
+</div>
+<script>
+const c = 299792458;
+const rcsSlide = document.getElementById('rcs-slide'), rcsNum = document.getElementById('rcs-num'), rcsVal = document.getElementById('rcs-val');
+const fSlide = document.getElementById('f-slide'), fNum = document.getElementById('f-num'), fVal = document.getElementById('f-val');
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+
+function sync(src, dest, display, unit) { dest.value = src.value; display.innerText = `${src.value} ${unit}`; update(); }
+rcsSlide.oninput = () => sync(rcsSlide, rcsNum, rcsVal, 'm²');
+rcsNum.oninput = () => sync(rcsNum, rcsSlide, rcsVal, 'm²');
+fSlide.oninput = () => sync(fSlide, fNum, fVal, 'GHz');
+fNum.oninput = () => sync(fNum, fSlide, fVal, 'GHz');
+
+window.onresize = () => { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); };
+
+function calcG(rcs, f_hz) {
+  let lambda = c / f_hz;
+  return (4 * Math.PI * rcs) / (lambda * lambda);
+}
+
+function update() {
+  const rcs = parseFloat(rcsNum.value);
+  const f = parseFloat(fNum.value);
+  const f_hz = f * 1e9;
+  const lambda = c / f_hz;
+  
+  const g_lin = calcG(rcs, f_hz);
+  const g_db = 10 * Math.log10(g_lin);
+  
+  document.getElementById('kpi-glin').innerText = g_lin.toExponential(2);
+  document.getElementById('kpi-gdb').innerText = g_db.toFixed(2);
+  document.getElementById('kpi-wl').innerText = lambda.toFixed(4);
+  
+  draw(rcs, f);
+}
+
+function draw(rcs, cur_f) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width, h = canvas.height, margin = 40;
+  
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(margin, margin); ctx.lineTo(margin, h-margin); ctx.lineTo(w-10, h-margin); ctx.stroke();
+  
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  let pts = [];
+  let min_g = Infinity, max_g = -Infinity;
+  for(let i=1; i<=40; i++) {
+    let g = 10 * Math.log10(calcG(rcs, i * 1e9));
+    if(g < min_g) min_g = g;
+    if(g > max_g) max_g = g;
+    pts.push({x: i, y: g});
+  }
+  
+  pts.forEach((p, i) => {
+    let px = margin + ((p.x - 1) / 39) * (w - margin - 10);
+    let py = h - margin - ((p.y - min_g) / (max_g - min_g)) * (h - 2*margin);
+    if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  
+  ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+  ctx.fillText('Freq (1-40 GHz)', w/2, h - 10);
+  
+  let cg = 10 * Math.log10(calcG(rcs, cur_f * 1e9));
+  let hx = margin + ((cur_f - 1) / 39) * (w - margin - 10);
+  let hy = h - margin - ((cg - min_g) / (max_g - min_g)) * (h - 2*margin);
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.arc(hx, hy, 5, 0, 2*Math.PI); ctx.fill();
+}
+window.onresize();
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Friis Transmission Calculator</title>
+<style>
+:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+body { margin: 0; padding: 20px; font-family: sans-serif; background: var(--bg-dark); color: var(--text-main); }
+.description-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 20px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.control-input { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 90px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
+.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; }
+canvas { width: 100%; height: 100%; }
+.formula-section { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Friis Transmission Calculator</h1>
+<div class="description-box">Calculates the received power under idealized line-of-sight conditions using the Friis Transmission Equation.</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Tx Power, Pt (dBm)</span></div>
+      <div class="control-input">
+        <input type="range" id="pt-slider" min="-50" max="50" step="1" value="0" oninput="sync('pt', this.value)">
+        <input type="number" id="pt-num" min="-50" max="50" step="1" value="0" oninput="sync('pt', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Tx Antenna Gain, Gt (dBi)</span></div>
+      <div class="control-input">
+        <input type="range" id="gt-slider" min="-10" max="40" step="0.1" value="0" oninput="sync('gt', this.value)">
+        <input type="number" id="gt-num" min="-10" max="40" step="0.1" value="0" oninput="sync('gt', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Rx Antenna Gain, Gr (dBi)</span></div>
+      <div class="control-input">
+        <input type="range" id="gr-slider" min="-10" max="40" step="0.1" value="0" oninput="sync('gr', this.value)">
+        <input type="number" id="gr-num" min="-10" max="40" step="0.1" value="0" oninput="sync('gr', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency (MHz)</span></div>
+      <div class="control-input">
+        <input type="range" id="f-slider" min="1" max="100000" step="1" value="2400" oninput="sync('f', this.value)">
+        <input type="number" id="f-num" min="1" max="100000" step="1" value="2400" oninput="sync('f', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Distance (km)</span></div>
+      <div class="control-input">
+        <input type="range" id="d-slider" min="0.001" max="100" step="0.001" value="1" oninput="sync('d', this.value)">
+        <input type="number" id="d-num" min="0.001" max="100" step="0.001" value="1" oninput="sync('d', this.value)">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Received Power, Pr</div><div class="kpi-value" id="kpi-pr"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Total Path Loss</div><div class="kpi-value" id="kpi-pl"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Link Diagram</h3>
+    <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+  </div>
+</div>
+<div class="formula-section">
+  <h3>Formulas</h3>
+  <p><code>Pr(dBm) = Pt(dBm) + Gt(dBi) + Gr(dBi) - FSPL(dB)</code></p>
+  <p><code>FSPL(dB) = 20log10(d_km) + 20log10(f_MHz) + 32.44</code></p>
+</div>
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  calculate();
+}
+function calculate() {
+  const pt = parseFloat(document.getElementById('pt-num').value);
+  const gt = parseFloat(document.getElementById('gt-num').value);
+  const gr = parseFloat(document.getElementById('gr-num').value);
+  const f = parseFloat(document.getElementById('f-num').value);
+  const d = parseFloat(document.getElementById('d-num').value);
+  
+  const fspl = 20 * Math.log10(d) + 20 * Math.log10(f) + 32.44;
+  const pr = pt + gt + gr - fspl;
+  
+  document.getElementById('kpi-pr').textContent = pr.toFixed(2) + ' dBm';
+  document.getElementById('kpi-pl').textContent = fspl.toFixed(2) + ' dB';
+  
+  drawCanvas(pt, gt, gr, pr, d);
+}
+function drawCanvas(pt, gt, gr, pr, d) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2; canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0,0,w,h);
+  
+  // Antennas
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  // Tx
+  ctx.moveTo(w/4, h/2+40); ctx.lineTo(w/4, h/2-20);
+  ctx.moveTo(w/4, h/2-20); ctx.lineTo(w/4-15, h/2-40);
+  ctx.moveTo(w/4, h/2-20); ctx.lineTo(w/4+15, h/2-40);
+  // Rx
+  ctx.moveTo(3*w/4, h/2+40); ctx.lineTo(3*w/4, h/2-20);
+  ctx.moveTo(3*w/4, h/2-20); ctx.lineTo(3*w/4-15, h/2-40);
+  ctx.moveTo(3*w/4, h/2-20); ctx.lineTo(3*w/4+15, h/2-40);
+  ctx.stroke();
+
+  // Waves
+  ctx.strokeStyle = '#22d3ee';
+  for(let i=1; i<=3; i++) {
+    ctx.beginPath();
+    ctx.arc(w/4, h/2-30, 20*i, -Math.PI/4, Math.PI/4);
+    ctx.stroke();
+  }
+  
+  ctx.fillStyle = '#f8fafc'; ctx.font = '14px sans-serif';
+  ctx.fillText('Tx', w/4 - 10, h/2 + 60);
+  ctx.fillText('Pt = ' + pt + ' dBm', w/4 - 40, h/2 + 80);
+  ctx.fillText('Gt = ' + gt + ' dBi', w/4 - 40, h/2 + 100);
+
+  ctx.fillText('Rx', 3*w/4 - 10, h/2 + 60);
+  ctx.fillText('Pr = ' + pr.toFixed(1) + ' dBm', 3*w/4 - 50, h/2 + 80);
+  ctx.fillText('Gr = ' + gr + ' dBi', 3*w/4 - 40, h/2 + 100);
+
+  ctx.strokeStyle = '#f59e0b';
+  ctx.beginPath(); ctx.moveTo(w/4+40, h/2); ctx.lineTo(3*w/4-40, h/2); ctx.stroke();
+  ctx.fillText('d = ' + d + ' km', w/2 - 30, h/2 - 10);
+}
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

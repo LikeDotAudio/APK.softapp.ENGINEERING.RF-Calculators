@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RF Transformer Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+        .control-input {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-cyan);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+        }
+        .kpi-value {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--accent-emerald);
+            font-family: monospace;
+        }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>RF Transformer Calculator</h1>
+        <p>Calculate impedance matching and turns ratio for RF transformers.</p>
+    </div>
+
+    <div class="description">
+        <p>An RF transformer matches source impedance (Zs) to load impedance (ZL). The impedance ratio is the square of the turns ratio (n). This tool visualizes the required turns and inductance ratio for optimal power transfer.</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Source Impedance (Zs) [Ω]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="zs-slider" min="1" max="600" step="1" value="50">
+                    <input type="number" id="zs-input" min="1" max="600" step="1" value="50">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Load Impedance (ZL) [Ω]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="zl-slider" min="1" max="600" step="1" value="200">
+                    <input type="number" id="zl-input" min="1" max="600" step="1" value="200">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Turns Ratio (n)</div>
+                    <div class="kpi-value" id="kpi-n">2.00</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Inductance Ratio (Lp:Ls)</div>
+                    <div class="kpi-value" id="kpi-l">1:4.00</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="canvas-wrapper">
+                <canvas id="viz-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        n = √(Z<sub>L</sub> / Z<sub>S</sub>)<br>
+        Z<sub>L</sub> = n² × Z<sub>S</sub><br>
+        L<sub>ratio</sub> = (N<sub>P</sub>/N<sub>S</sub>)² = 1 / n²
+    </div>
+
+    <script>
+        const zsSlider = document.getElementById('zs-slider');
+        const zsInput = document.getElementById('zs-input');
+        const zlSlider = document.getElementById('zl-slider');
+        const zlInput = document.getElementById('zl-input');
+        
+        const kpiN = document.getElementById('kpi-n');
+        const kpiL = document.getElementById('kpi-l');
+        
+        const canvas = document.getElementById('viz-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function sync(source, target) {
+            target.value = source.value;
+            update();
+        }
+
+        zsSlider.oninput = () => sync(zsSlider, zsInput);
+        zsInput.oninput = () => sync(zsInput, zsSlider);
+        zlSlider.oninput = () => sync(zlSlider, zlInput);
+        zlInput.oninput = () => sync(zlInput, zlSlider);
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function update() {
+            const zs = parseFloat(zsInput.value);
+            const zl = parseFloat(zlInput.value);
+            
+            const n = Math.sqrt(zl / zs);
+            kpiN.textContent = n.toFixed(2);
+            kpiL.textContent = `1:${(n*n).toFixed(2)}`;
+            
+            draw(zs, zl, n);
+        }
+
+        function draw(zs = 50, zl = 200, n = 2) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Colors
+            const strokeColor = '#22d3ee';
+            const textColor = '#f8fafc';
+            const wireColor = '#94a3b8';
+
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = strokeColor;
+            ctx.fillStyle = textColor;
+            ctx.font = '14px monospace';
+            ctx.textAlign = 'center';
+
+            // Draw core
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy - 40);
+            ctx.lineTo(cx - 5, cy + 40);
+            ctx.moveTo(cx + 5, cy - 40);
+            ctx.lineTo(cx + 5, cy + 40);
+            ctx.strokeStyle = wireColor;
+            ctx.stroke();
+
+            // Draw primary coils
+            ctx.strokeStyle = strokeColor;
+            ctx.beginPath();
+            ctx.moveTo(cx - 30, cy - 40);
+            for(let i=0; i<4; i++) {
+                ctx.arc(cx - 30, cy - 30 + i*20, 10, 1.5*Math.PI, 0.5*Math.PI, true);
+            }
+            ctx.stroke();
+
+            // Draw secondary coils
+            const secTurns = Math.max(1, Math.min(8, Math.round(4 * n)));
+            const step = 80 / secTurns;
+            ctx.beginPath();
+            ctx.moveTo(cx + 30, cy - 40);
+            for(let i=0; i<secTurns; i++) {
+                ctx.arc(cx + 30, cy - 40 + step/2 + i*step, step/2, 1.5*Math.PI, 0.5*Math.PI, false);
+            }
+            ctx.stroke();
+
+            // Draw connections
+            ctx.beginPath();
+            ctx.moveTo(cx - 30, cy - 40); ctx.lineTo(40, cy - 40);
+            ctx.moveTo(cx - 30, cy + 40); ctx.lineTo(40, cy + 40);
+            
+            ctx.moveTo(cx + 30, cy - 40); ctx.lineTo(w - 40, cy - 40);
+            ctx.moveTo(cx + 30, cy + 40); ctx.lineTo(w - 40, cy + 40);
+            ctx.stroke();
+
+            // Draw port circles
+            ctx.fillStyle = varColor = '#0f172a';
+            ctx.strokeStyle = strokeColor;
+            
+            ctx.beginPath(); ctx.arc(40, cy - 40, 4, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(40, cy + 40, 4, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(w - 40, cy - 40, 4, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(w - 40, cy + 40, 4, 0, 2*Math.PI); ctx.fill(); ctx.stroke();
+
+            // Text
+            ctx.fillStyle = textColor;
+            ctx.fillText(`Zs = ${zs} Ω`, 60, cy);
+            ctx.fillText(`ZL = ${zl} Ω`, w - 60, cy);
+            
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillText(`1 : ${n.toFixed(2)}`, cx, cy + 70);
+            ctx.fillText(`Np`, cx - 50, cy);
+            ctx.fillText(`Ns`, cx + 50, cy);
+        }
+
+        setTimeout(() => {
+            resizeCanvas();
+            update();
+        }, 100);
+    </script>
+</body>
+</html>

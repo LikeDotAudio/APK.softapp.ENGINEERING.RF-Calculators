@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skin Depth Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+        .control-input {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-cyan);
+        }
+        input[type="number"], select {
+            width: 120px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+        }
+        .kpi-value {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--accent-emerald);
+            font-family: monospace;
+        }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            position: relative;
+        }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Skin Depth Calculator</h1>
+        <p>Calculate the penetration depth of AC current in a conductor.</p>
+    </div>
+
+    <div class="description">
+        <p>Skin effect causes alternating current (AC) to distribute itself such that the current density is largest near the surface of the conductor. Skin depth (δ) is the depth at which the current density falls to 1/e (about 37%) of its surface value.</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Material</span>
+                </div>
+                <div class="control-input">
+                    <select id="material-select">
+                        <option value="5.96e7,1">Copper (Cu)</option>
+                        <option value="3.50e7,1">Aluminum (Al)</option>
+                        <option value="6.30e7,1">Silver (Ag)</option>
+                        <option value="4.10e7,1">Gold (Au)</option>
+                        <option value="1.45e6,100">Steel (1010)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Frequency Exponent (10^x Hz)</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="freq-slider" min="0" max="11" step="0.1" value="6">
+                    <input type="number" id="freq-input" min="0" max="11" step="0.1" value="6">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Skin Depth (δ)</div>
+                    <div class="kpi-value" id="kpi-depth">66.09 µm</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Surface Res. (Rs)</div>
+                    <div class="kpi-value" id="kpi-rs">0.26 mΩ</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Frequency</div>
+                    <div class="kpi-value" id="kpi-freq">1.0 MHz</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="canvas-wrapper">
+                <canvas id="viz-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        δ = 1 / √(πfµσ) = √(ρ / (πfµ))<br>
+        R<sub>s</sub> = 1 / (σδ)
+    </div>
+
+    <script>
+        const matSelect = document.getElementById('material-select');
+        const freqSlider = document.getElementById('freq-slider');
+        const freqInput = document.getElementById('freq-input');
+        
+        const kpiDepth = document.getElementById('kpi-depth');
+        const kpiRs = document.getElementById('kpi-rs');
+        const kpiFreq = document.getElementById('kpi-freq');
+        
+        const canvas = document.getElementById('viz-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const mu0 = 4 * Math.PI * 1e-7;
+
+        function sync(source, target) {
+            target.value = source.value;
+            update();
+        }
+
+        freqSlider.oninput = () => sync(freqSlider, freqInput);
+        freqInput.oninput = () => sync(freqInput, freqSlider);
+        matSelect.onchange = update;
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function formatFreq(f) {
+            if (f >= 1e9) return (f/1e9).toFixed(2) + ' GHz';
+            if (f >= 1e6) return (f/1e6).toFixed(2) + ' MHz';
+            if (f >= 1e3) return (f/1e3).toFixed(2) + ' kHz';
+            return f.toFixed(2) + ' Hz';
+        }
+
+        function formatDepth(d) {
+            if (d < 1e-6) return (d*1e9).toFixed(2) + ' nm';
+            if (d < 1e-3) return (d*1e6).toFixed(2) + ' µm';
+            return (d*1e3).toFixed(2) + ' mm';
+        }
+        
+        function formatRs(rs) {
+            if (rs < 1e-3) return (rs*1e6).toFixed(2) + ' µΩ';
+            if (rs < 1) return (rs*1e3).toFixed(2) + ' mΩ';
+            return rs.toFixed(2) + ' Ω';
+        }
+
+        function calcDepth(f, sigma, mur) {
+            return 1 / Math.sqrt(Math.PI * f * mu0 * mur * sigma);
+        }
+
+        function update() {
+            const f = Math.pow(10, parseFloat(freqInput.value));
+            const vals = matSelect.value.split(',');
+            const sigma = parseFloat(vals[0]);
+            const mur = parseFloat(vals[1]);
+            
+            const depth = calcDepth(f, sigma, mur);
+            const rs = 1 / (sigma * depth);
+            
+            kpiDepth.textContent = formatDepth(depth);
+            kpiRs.textContent = formatRs(rs);
+            kpiFreq.textContent = formatFreq(f);
+            
+            draw(parseFloat(freqInput.value), sigma, mur);
+        }
+
+        function draw(currLogF, sigma, mur) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const pad = 40;
+            const pw = w - 2 * pad;
+            const ph = h - 2 * pad;
+
+            // Grid
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let i = 0; i <= 11; i++) {
+                const x = pad + (i / 11) * pw;
+                ctx.moveTo(x, pad); ctx.lineTo(x, h - pad);
+            }
+            for (let i = 0; i <= 5; i++) {
+                const y = pad + (i / 5) * ph;
+                ctx.moveTo(pad, y); ctx.lineTo(w - pad, y);
+            }
+            ctx.stroke();
+
+            // Axis labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Frequency (Hz)', w / 2, h - 5);
+            ctx.fillText('1Hz', pad, h - 25);
+            ctx.fillText('1MHz', pad + (6/11)*pw, h - 25);
+            ctx.fillText('100GHz', w - pad, h - 25);
+            
+            ctx.save();
+            ctx.translate(15, h / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Skin Depth (m)', 0, 0);
+            ctx.restore();
+
+            // Calculate range for Y axis
+            const minLogD = -9; // 1 nm
+            const maxLogD = 0;  // 1 m
+
+            function getY(logD) {
+                return h - pad - ((logD - minLogD) / (maxLogD - minLogD)) * ph;
+            }
+
+            // Draw curve
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let x = 0; x <= pw; x++) {
+                const logF = (x / pw) * 11;
+                const f = Math.pow(10, logF);
+                const d = calcDepth(f, sigma, mur);
+                const logD = Math.log10(d);
+                const y = getY(logD);
+                if (x === 0) ctx.moveTo(pad + x, y);
+                else ctx.lineTo(pad + x, y);
+            }
+            ctx.stroke();
+
+            // Draw current point
+            const currX = pad + (currLogF / 11) * pw;
+            const currD = calcDepth(Math.pow(10, currLogF), sigma, mur);
+            const currY = getY(Math.log10(currD));
+            
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(currX, currY, 5, 0, 2*Math.PI);
+            ctx.fill();
+        }
+
+        setTimeout(() => {
+            resizeCanvas();
+            update();
+        }, 100);
+    </script>
+</body>
+</html>

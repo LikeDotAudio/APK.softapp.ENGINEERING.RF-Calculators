@@ -1,0 +1,7 @@
+{
+  "name": "RF Engineering Calculators",
+  "category": "ENGINEERING",
+  "icon": "📡",
+  "description": "A comprehensive suite of interactive HTML calculators for RF, microwave, and broadcast engineering.",
+  "entry": "index.html"
+}

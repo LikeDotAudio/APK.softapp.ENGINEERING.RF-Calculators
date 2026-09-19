@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Varactor Diode Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .header { margin-bottom: 2rem; }
+
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+        }
+
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-inputs { display: flex; gap: 1rem; align-items: center; }
+
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            width: 100px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.25rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; }
+
+        .formula-box {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Varactor Diode Calculator</h1>
+        <p class="text-muted">Calculate junction capacitance vs reverse bias voltage.</p>
+    </div>
+
+    <div class="description-box">
+        <p>A varactor (varicap) diode acts as a voltage-controlled capacitor. As the reverse bias voltage increases, the depletion region widens, decreasing the junction capacitance.</p>
+    </div>
+
+    <div class="grid-layout">
+        <div class="card controls">
+            <h3>Parameters</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <span>C₀ (Zero-bias Capacitance)</span>
+                    <span class="text-muted" id="c0-display">50 pF</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="c0-slider" min="1" max="100" step="0.1" value="50">
+                    <input type="number" id="c0-number" value="50" step="0.1">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Applied Reverse Voltage (V)</span>
+                    <span class="text-muted" id="v-display">5 V</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="v-slider" min="0" max="30" step="0.1" value="5">
+                    <input type="number" id="v-number" value="5" step="0.1">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Junction Potential (Vj)</span>
+                    <span class="text-muted" id="vj-display">0.7 V</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="vj-slider" min="0.3" max="1.0" step="0.05" value="0.7">
+                    <input type="number" id="vj-number" value="0.7" step="0.05">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Grading Coefficient (M)</span>
+                    <span class="text-muted" id="m-display">0.5</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="m-slider" min="0.3" max="2.0" step="0.05" value="0.5">
+                    <input type="number" id="m-number" value="0.5" step="0.05">
+                </div>
+            </div>
+
+            <h3>Outputs</h3>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">C at Voltage</div>
+                    <div class="kpi-value" id="c-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Cmax/Cmin (0-30V)</div>
+                    <div class="kpi-value" id="ratio-val">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card visualization">
+            <h3>C-V Characteristic Curve</h3>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-box">
+        C(V) = C₀ / (1 + V/Vj)^M
+    </div>
+
+    <script>
+        function bindControls(id, unit = '') {
+            const slider = document.getElementById(id + '-slider');
+            const num = document.getElementById(id + '-number');
+            const disp = document.getElementById(id + '-display');
+
+            slider.addEventListener('input', (e) => {
+                num.value = e.target.value;
+                if(disp) disp.textContent = e.target.value + ' ' + unit;
+                updateCalc();
+            });
+
+            num.addEventListener('input', (e) => {
+                slider.value = e.target.value;
+                if(disp) disp.textContent = e.target.value + ' ' + unit;
+                updateCalc();
+            });
+        }
+
+        bindControls('c0', 'pF');
+        bindControls('v', 'V');
+        bindControls('vj', 'V');
+        bindControls('m', '');
+
+        const canvas = document.getElementById('vizCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            updateCalc();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function getC(v, c0, vj, m) {
+            return c0 / Math.pow(1 + v/vj, m);
+        }
+
+        function updateCalc() {
+            const c0 = parseFloat(document.getElementById('c0-slider').value);
+            const v = parseFloat(document.getElementById('v-slider').value);
+            const vj = parseFloat(document.getElementById('vj-slider').value);
+            const m = parseFloat(document.getElementById('m-slider').value);
+            
+            const cv = getC(v, c0, vj, m);
+            const cmin = getC(30, c0, vj, m); // at 30V
+            const cmax = c0; // at 0V
+            const ratio = cmax / cmin;
+
+            document.getElementById('c-val').textContent = cv.toFixed(2) + ' pF';
+            document.getElementById('ratio-val').textContent = ratio.toFixed(2);
+
+            drawTrace(c0, vj, m, v, cv);
+        }
+
+        function drawTrace(c0, vj, m, curr_v, curr_c) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const w = canvas.width;
+            const h = canvas.height;
+            const margin = 40;
+            const plotW = w - margin * 2;
+            const plotH = h - margin * 2;
+            
+            // Grid
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for(let i=0; i<=6; i++) {
+                const y = margin + i * (plotH / 6);
+                ctx.moveTo(margin, y); ctx.lineTo(w - margin, y);
+                const x = margin + i * (plotW / 6);
+                ctx.moveTo(x, margin); ctx.lineTo(x, h - margin);
+            }
+            ctx.stroke();
+
+            // Trace
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            for(let v = 0; v <= 30; v += 0.5) {
+                const c = getC(v, c0, vj, m);
+                const x = margin + (v / 30) * plotW;
+                const y = margin + plotH - (c / c0) * plotH;
+                if(v === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Current point
+            const px = margin + (curr_v / 30) * plotW;
+            const py = margin + plotH - (curr_c / c0) * plotH;
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(px, py, 5, 0, 2*Math.PI);
+            ctx.fill();
+
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px system-ui';
+            ctx.fillText('0V', margin, h - 10);
+            ctx.fillText('30V', w - margin - 10, h - 10);
+            ctx.fillText(c0.toFixed(0) + ' pF', 5, margin + 5);
+        }
+
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+</html>

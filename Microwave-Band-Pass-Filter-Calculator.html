@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microwave Band-Pass Filter Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header {
+            margin-bottom: 2rem;
+        }
+        .header h1 {
+            color: var(--accent-cyan);
+            margin: 0 0 0.5rem 0;
+        }
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background-color: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid-split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group {
+            margin-bottom: 1.5rem;
+        }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+        .input-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-blue);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+        .kpi-value {
+            font-family: monospace;
+            font-size: 1.25rem;
+            color: var(--accent-emerald);
+        }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .formula-section {
+            margin-top: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+        }
+        .formula-section code {
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+        select {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Microwave Band-Pass Filter Calculator</h1>
+    <p>Design parameters for Chebyshev and Butterworth microwave band-pass filters.</p>
+</div>
+
+<div class="description-box">
+    <p>This tool calculates the prototype low-pass element values (g-values) for Butterworth (maximally flat) and Chebyshev (equal ripple) filters. It then transforms these to a band-pass configuration showing theoretical frequency response.</p>
+</div>
+
+<div class="grid-split">
+    <div class="card controls">
+        <h3>Filter Parameters</h3>
+        
+        <label style="color:var(--text-muted); font-size: 0.875rem;">Filter Type</label>
+        <select id="filterType" onchange="update()">
+            <option value="butterworth">Butterworth</option>
+            <option value="chebyshev">Chebyshev</option>
+        </select>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Center Frequency (f₀) [MHz]</label>
+                <span id="f0Val">1000</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="f0Range" min="100" max="30000" step="100" value="1000" oninput="sync('f0', this.value)">
+                <input type="number" id="f0Num" min="100" max="30000" step="100" value="1000" oninput="sync('f0', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Bandwidth (BW) [%]</label>
+                <span id="bwVal">10</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="bwRange" min="1" max="50" step="0.5" value="10" oninput="sync('bw', this.value)">
+                <input type="number" id="bwNum" min="1" max="50" step="0.5" value="10" oninput="sync('bw', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Order (N)</label>
+                <span id="orderVal">3</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="orderRange" min="1" max="7" step="1" value="3" oninput="sync('order', this.value)">
+                <input type="number" id="orderNum" min="1" max="7" step="1" value="3" oninput="sync('order', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group" id="rippleGroup" style="display:none;">
+            <div class="control-header">
+                <label>Ripple [dB]</label>
+                <span id="rippleVal">0.1</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="rippleRange" min="0.01" max="3" step="0.01" value="0.1" oninput="sync('ripple', this.value)">
+                <input type="number" id="rippleNum" min="0.01" max="3" step="0.01" value="0.1" oninput="sync('ripple', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div class="card visualization">
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Lower Cutoff (f₁)</div>
+                <div class="kpi-value" id="kpiF1">950 MHz</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Upper Cutoff (f₂)</div>
+                <div class="kpi-value" id="kpiF2">1050 MHz</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Fractional BW (Δ)</div>
+                <div class="kpi-value" id="kpiDelta">0.100</div>
+            </div>
+        </div>
+        
+        <div class="kpi-cell" style="margin-bottom:1rem; text-align:left;">
+            <div class="kpi-label">Prototype g-values</div>
+            <div class="kpi-value" id="kpiGValues" style="font-size:1rem; color:var(--accent-cyan);">g0=1, g1=1...</div>
+        </div>
+
+        <h3>Frequency Response</h3>
+        <div class="canvas-wrapper">
+            <canvas id="plot"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-section">
+    <p><strong>g-value Formulas (Butterworth):</strong> <code>g_k = 2 * sin((2k - 1)π / 2N)</code></p>
+    <p><strong>Fractional Bandwidth:</strong> <code>Δ = (f₂ - f₁) / f₀ = BW_percent / 100</code></p>
+</div>
+
+<script>
+function sync(id, val) {
+    document.getElementById(id + 'Range').value = val;
+    document.getElementById(id + 'Num').value = val;
+    document.getElementById(id + 'Val').innerText = val;
+    update();
+}
+
+function update() {
+    const type = document.getElementById('filterType').value;
+    document.getElementById('rippleGroup').style.display = type === 'chebyshev' ? 'block' : 'none';
+    
+    const f0 = parseFloat(document.getElementById('f0Num').value);
+    const bw = parseFloat(document.getElementById('bwNum').value);
+    const n = parseInt(document.getElementById('orderNum').value);
+    const ripple = parseFloat(document.getElementById('rippleNum').value);
+
+    const delta = bw / 100;
+    const f1 = f0 * (1 - delta/2); // Approximation for small BW, actual is f0^2 = f1*f2 and f2-f1 = delta*f0
+    const f2 = f0 * (1 + delta/2);
+
+    document.getElementById('kpiF1').innerText = f1.toFixed(1) + ' MHz';
+    document.getElementById('kpiF2').innerText = f2.toFixed(1) + ' MHz';
+    document.getElementById('kpiDelta').innerText = delta.toFixed(3);
+
+    // Calculate g-values
+    let g = [1]; // g0
+    if (type === 'butterworth') {
+        for (let k = 1; k <= n; k++) {
+            g.push(2 * Math.sin((2 * k - 1) * Math.PI / (2 * n)));
+        }
+        g.push(1); // g_{n+1}
+    } else {
+        const beta = Math.log(1 / Math.tanh(ripple / 17.37));
+        const gamma = Math.sinh(beta / (2 * n));
+        let a = [];
+        let b = [];
+        for (let k = 1; k <= n; k++) {
+            a.push(Math.sin((2 * k - 1) * Math.PI / (2 * n)));
+            b.push(gamma * gamma + Math.pow(Math.sin(k * Math.PI / n), 2));
+        }
+        g.push(2 * a[0] / gamma);
+        for (let k = 2; k <= n; k++) {
+            g.push((4 * a[k-2] * a[k-1]) / (b[k-2] * g[k-1]));
+        }
+        g.push(n % 2 === 0 ? Math.pow(Math.tanh(beta/4), 2) : 1);
+    }
+
+    let gStr = g.map((v, i) => `g${i}=${v.toFixed(3)}`).join(', ');
+    document.getElementById('kpiGValues').innerText = gStr;
+
+    drawPlot(f0, delta, n, type, ripple);
+}
+
+function drawPlot(f0, delta, n, type, ripple) {
+    const canvas = document.getElementById('plot');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.offsetWidth;
+    const h = canvas.height = canvas.offsetHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw Grid
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    for(let i=0; i<10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, h*i/10);
+        ctx.lineTo(w, h*i/10);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(w*i/10, 0);
+        ctx.lineTo(w*i/10, h);
+        ctx.stroke();
+    }
+
+    // Draw S21 approximation
+    ctx.beginPath();
+    ctx.strokeStyle = '#22d3ee'; // cyan
+    ctx.lineWidth = 2;
+
+    const fSpan = f0 * delta * 4;
+    const fStart = f0 - fSpan/2;
+    const fEnd = f0 + fSpan/2;
+
+    for(let i=0; i<w; i++) {
+        const f = fStart + (i/w)*fSpan;
+        let x = (f/f0 - f0/f) / delta;
+        
+        let loss = 0;
+        if(type === 'butterworth') {
+            loss = 10 * Math.log10(1 + Math.pow(x, 2*n));
+        } else {
+            const eps = Math.sqrt(Math.pow(10, ripple/10) - 1);
+            let Tn = 0;
+            if (Math.abs(x) <= 1) {
+                Tn = Math.cos(n * Math.acos(x));
+            } else {
+                Tn = Math.cosh(n * Math.acosh(Math.abs(x)));
+            }
+            loss = 10 * Math.log10(1 + eps*eps*Tn*Tn);
+        }
+        
+        // Scale to canvas (max 40dB)
+        let y = Math.max(0, h - (loss / 40) * h);
+        if(i===0) ctx.moveTo(i, h-y); // Invert y for drawing
+        else ctx.lineTo(i, h-y);
+    }
+    ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('0 dB', 5, 15);
+    ctx.fillText('-40 dB', 5, h-5);
+    ctx.fillText(fStart.toFixed(0), 5, h/2);
+    ctx.fillText(fEnd.toFixed(0), w-40, h/2);
+}
+
+// Initial draw
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>

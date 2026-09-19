@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Line-of-Sight Distance Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+*, *:before, *:after {
+  box-sizing: inherit;
+}
+.container { max-width: 1200px; margin: 0 auto; }
+.header { margin-bottom: 2rem; }
+.header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+.header p { margin: 0; color: var(--text-muted); }
+.desc-box {
+  background: rgba(56, 189, 248, 0.1);
+  border-left: 4px solid var(--accent-blue);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  line-height: 1.5;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+.control-header label { font-weight: 500; color: var(--text-main); }
+.control-input-wrapper { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); cursor: pointer; }
+input[type="number"] {
+  width: 100px;
+  background: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  font-family: monospace;
+}
+input[type="number"]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-top: auto; padding-top: 1.5rem; }
+.kpi-cell {
+  background: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  padding: 1rem;
+  border-radius: 0.5rem;
+  text-align: center;
+}
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; flex: 1; min-height: 400px; background: var(--bg-dark); border-radius: 0.5rem; border: 1px solid var(--card-border); overflow: hidden; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 2rem; background: var(--card-bg); padding: 1.5rem; border-radius: 0.5rem; border: 1px solid var(--card-border); font-family: monospace; text-align: center; color: var(--accent-amber); font-size: 1.25rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Line-of-Sight Distance Calculator</h1>
+    <p>Radio horizon based on Earth curvature</p>
+  </div>
+  <div class="desc-box">Calculates the maximum line-of-sight distance between two antennas taking into account the Earth's curvature and atmospheric refraction (k=4/3 standard).</div>
+  <div class="grid">
+    <div class="controls-card card">
+      
+        <div class="control-group">
+          <div class="control-header">
+            <label for="h1_range">Antenna 1 Height [m]</label>
+          </div>
+          <div class="control-input-wrapper">
+            <input type="range" id="h1_range" min="1" max="500" step="1" value="50" oninput="sync('h1', this.value); calculate();">
+            <input type="number" id="h1_num" min="1" max="500" step="1" value="50" oninput="sync('h1', this.value); calculate();">
+          </div>
+        </div>
+        
+        <div class="control-group">
+          <div class="control-header">
+            <label for="h2_range">Antenna 2 Height [m]</label>
+          </div>
+          <div class="control-input-wrapper">
+            <input type="range" id="h2_range" min="1" max="500" step="1" value="10" oninput="sync('h2', this.value); calculate();">
+            <input type="number" id="h2_num" min="1" max="500" step="1" value="10" oninput="sync('h2', this.value); calculate();">
+          </div>
+        </div>
+        
+      <div class="kpi-grid">
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Horizon Ant 1</div>
+          <div class="kpi-value"><span id="d1_val">0</span> km</div>
+        </div>
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Horizon Ant 2</div>
+          <div class="kpi-value"><span id="d2_val">0</span> km</div>
+        </div>
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Total LOS Distance</div>
+          <div class="kpi-value"><span id="dtot_val">0</span> km</div>
+        </div>
+        
+      </div>
+    </div>
+    <div class="visualization-card card">
+      <div class="canvas-wrapper">
+        <canvas id="vizCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="formula-section">
+    d(km) = 4.12 × (√h₁ + √h₂)
+  </div>
+</div>
+<script>
+
+    function sync(id, value) {
+        document.getElementById(id + '_range').value = value;
+        document.getElementById(id + '_num').value = value;
+    }
+    window.onload = function() {
+        calculate();
+        window.addEventListener('resize', calculate);
+    };
+    
+function calculate() {
+    const h1 = parseFloat(document.getElementById('h1_num').value);
+    const h2 = parseFloat(document.getElementById('h2_num').value);
+    const d1 = 4.12 * Math.sqrt(h1);
+    const d2 = 4.12 * Math.sqrt(h2);
+    const dtot = d1 + d2;
+    
+    document.getElementById('d1_val').innerText = d1.toFixed(2);
+    document.getElementById('d2_val').innerText = d2.toFixed(2);
+    document.getElementById('dtot_val').innerText = dtot.toFixed(2);
+    draw(h1, h2);
+}
+function draw(h1, h2) {
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    
+    const r = w; 
+    const cx = w/2;
+    const cy = h + r - 100;
+    
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // Antennas
+    const a1x = cx - 200;
+    const a2x = cx + 200;
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(a1x - 2, cy - r - Math.max(h1/5, 10), 4, Math.max(h1/5, 10));
+    ctx.fillRect(a2x - 2, cy - r - Math.max(h2/5, 10), 4, Math.max(h2/5, 10));
+    
+    ctx.strokeStyle = '#22d3ee';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(a1x, cy - r - Math.max(h1/5, 10));
+    ctx.lineTo(a2x, cy - r - Math.max(h2/5, 10));
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+</script>
+</body>
+</html>

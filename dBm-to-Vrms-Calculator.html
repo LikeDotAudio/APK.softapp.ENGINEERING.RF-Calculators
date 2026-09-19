@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dBm to Vrms Calculator</title>
+    <style>
+        :root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header h1 { color: var(--accent-blue); margin-top:0;}
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-input-group { display: flex; gap: 1rem; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
+        .canvas-wrapper { width: 100%; height: 300px; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>dBm to Vrms Calculator</h1>
+        <p>Convert absolute power in dBm to Voltage RMS.</p>
+    </div>
+    <div class="description-box">
+        Given power P in watts and impedance Z, Vrms is derived from P = V²/Z. Since dBm is referenced to 1 mW, we must account for this ratio.
+    </div>
+    <div class="grid-split">
+        <div class="card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header"><label>Power (dBm)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="dbm-slider" min="-60" max="40" step="0.5" value="0">
+                    <input type="number" id="dbm-input" min="-60" max="40" step="0.5" value="0">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Impedance (Ω)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="z-slider" min="10" max="600" step="1" value="50">
+                    <input type="number" id="z-input" min="10" max="600" step="1" value="50">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Vrms</div>
+                    <div class="kpi-value" id="out-vrms">0.224</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Vpeak</div>
+                    <div class="kpi-value" id="out-vp">0.316</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Vp-p</div>
+                    <div class="kpi-value" id="out-vpp">0.632</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Sinusoidal Waveform</h3>
+            <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-section">Vrms = &radic;(Z &times; 10<sup>(dBm - 30) / 10</sup>)</div>
+    <script>
+        const dS=document.getElementById('dbm-slider'), dI=document.getElementById('dbm-input');
+        const zS=document.getElementById('z-slider'), zI=document.getElementById('z-input');
+        const oVrms=document.getElementById('out-vrms'), oVp=document.getElementById('out-vp'), oVpp=document.getElementById('out-vpp');
+        const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
+        function sync(s, t) { t.value = s.value; update(); }
+        dS.addEventListener('input', ()=>sync(dS, dI)); dI.addEventListener('input', ()=>sync(dI, dS));
+        zS.addEventListener('input', ()=>sync(zS, zI)); zI.addEventListener('input', ()=>sync(zI, zS));
+        function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+        window.addEventListener('resize', resize);
+        function update() {
+            const dbm = parseFloat(dI.value), z = parseFloat(zI.value);
+            const w = Math.pow(10, (dbm - 30) / 10);
+            const vrms = Math.sqrt(z * w);
+            const vp = vrms * Math.SQRT2;
+            const vpp = vp * 2;
+            oVrms.textContent = vrms < 0.01 ? vrms.toExponential(2) : vrms.toFixed(3);
+            oVp.textContent = vp < 0.01 ? vp.toExponential(2) : vp.toFixed(3);
+            oVpp.textContent = vpp < 0.01 ? vpp.toExponential(2) : vpp.toFixed(3);
+            draw(vp);
+        }
+        function draw(vp) {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            const w = canvas.width, h = canvas.height, cy = h/2;
+            ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke(); // mid
+            // Dynamic scaling for amplitude visually
+            const maxVpPlot = Math.max(0.1, vp * 1.2);
+            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.beginPath();
+            for(let x=0; x<w; x++) {
+                const ang = (x/w) * 4 * Math.PI; // 2 periods
+                const y = cy - (Math.sin(ang) * (vp / maxVpPlot) * (h/2 - 20));
+                if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+            
+            // Markers
+            ctx.fillStyle = '#f59e0b'; ctx.font = '12px sans-serif';
+            ctx.fillText('Vpeak: ' + vp.toFixed(2) + 'V', 10, cy - (vp / maxVpPlot)*(h/2 - 20) - 5);
+        }
+        resize();
+    </script>
+</body>
+</html>

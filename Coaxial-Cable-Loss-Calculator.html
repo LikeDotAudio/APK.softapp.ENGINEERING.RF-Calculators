@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head><title>Coaxial Cable Loss Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; }
+.header { margin-bottom: 2rem; }
+h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+.desc-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 1rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0; }
+.grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 1024px) { .grid-layout { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-muted); }
+.input-group { display: flex; gap: 1rem; align-items: center; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"], select { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border); }
+.kpi-label { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border-radius: 8px; border: 1px solid var(--card-border); overflow: hidden; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; font-family: monospace; text-align: center; color: var(--accent-amber); font-size: 1.2rem; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <h1>Coaxial Cable Loss Calculator</h1>
+    </div>
+    <div class="desc-box">
+        Estimates the total attenuation in a coaxial cable due to conductor (resistive) and dielectric losses.
+    </div>
+    <div class="grid-layout">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><span>Frequency [MHz]</span></div>
+                <div class="input-group">
+                    <input type="range" id="f_range" min="1" max="10000" step="1" value="100" oninput="sync('f_num', this.value)">
+                    <input type="number" id="f_num" min="1" max="10000" step="1" value="100" oninput="sync('f_range', this.value)">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><span>Length [m]</span></div>
+                <div class="input-group">
+                    <input type="range" id="l_range" min="1" max="1000" step="1" value="30" oninput="sync('l_num', this.value)">
+                    <input type="number" id="l_num" min="1" max="1000" step="1" value="30" oninput="sync('l_range', this.value)">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><span>Cable Type (Presets)</span></div>
+                <select id="cable_type" onchange="updatePresets()" style="width: 100%;">
+                    <option value="RG58">RG-58</option>
+                    <option value="RG213">RG-213</option>
+                    <option value="LMR400">LMR-400</option>
+                </select>
+            </div>
+            
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total Loss</div>
+                    <div class="kpi-value" id="kpi_tot">-- dB</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Loss per 100m</div>
+                    <div class="kpi-value" id="kpi_100">-- dB</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="canvas-wrapper"><canvas id="canvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-box">
+        Total Loss (dB) = α_c × √f + α_d × f
+    </div>
+    
+<script>
+function sync(id, val) {
+    document.getElementById(id).value = val;
+    update();
+}
+function resizeCanvas() {
+    const wrappers = document.querySelectorAll('.canvas-wrapper');
+    wrappers.forEach(w => {
+        const c = w.querySelector('canvas');
+        if (c) {
+            c.width = w.clientWidth * window.devicePixelRatio;
+            c.height = w.clientHeight * window.devicePixelRatio;
+        }
+    });
+    update();
+}
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('load', () => { setTimeout(resizeCanvas, 100); });
+</script>
+
+    <script>
+    const presets = {
+        "RG58": { k1: 0.045, k2: 0.001 }, // approx constants for dB/100m at MHz
+        "RG213": { k1: 0.02, k2: 0.0006 },
+        "LMR400": { k1: 0.012, k2: 0.0003 }
+    };
+    
+    function updatePresets() {
+        update();
+    }
+    
+    function update() {
+        let f = parseFloat(document.getElementById('f_num').value);
+        let len = parseFloat(document.getElementById('l_num').value);
+        let c_type = document.getElementById('cable_type').value;
+        
+        let k1 = presets[c_type].k1;
+        let k2 = presets[c_type].k2;
+        
+        // Loss per 100ft approx formula translated to 100m
+        // Attenuation (dB/100m) ≈ k1 * sqrt(f_MHz) + k2 * f_MHz
+        // These are completely synthetic constants for demo purposes
+        // let's adjust to match standard curves roughly
+        let loss_100 = (k1 * 10 * Math.sqrt(f)) + (k2 * 10 * f);
+        let loss_tot = loss_100 * (len / 100);
+        
+        document.getElementById('kpi_tot').innerText = loss_tot.toFixed(2) + ' dB';
+        document.getElementById('kpi_100').innerText = loss_100.toFixed(2) + ' dB';
+        
+        draw(k1, k2, f);
+    }
+    
+    function draw(k1, k2, current_f) {
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        let w = canvas.width;
+        let h = canvas.height;
+        
+        ctx.beginPath();
+        ctx.moveTo(50, 20);
+        ctx.lineTo(50, h-50);
+        ctx.lineTo(w-20, h-50);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.stroke();
+        
+        // Plot curve from 1 to 10000 MHz
+        ctx.beginPath();
+        for(let f=1; f<=10000; f+=100) {
+            let loss = (k1 * 10 * Math.sqrt(f)) + (k2 * 10 * f);
+            let x = 50 + (Math.log10(f) / 4) * (w-70);
+            let y = (h-50) - (loss / 200) * (h-70); // scale max 200dB
+            if(f==1) ctx.moveTo(x,y);
+            else ctx.lineTo(x,y);
+        }
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        
+        // Mark current f
+        let loss_c = (k1 * 10 * Math.sqrt(current_f)) + (k2 * 10 * current_f);
+        let cx = 50 + (Math.log10(current_f) / 4) * (w-70);
+        let cy = (h-50) - (loss_c / 200) * (h-70);
+        
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, 2*Math.PI);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+        
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '16px monospace';
+        ctx.fillText(loss_c.toFixed(1) + ' dB/100m', cx + 10, cy - 10);
+    }
+    </script>
+</body>
+</html>

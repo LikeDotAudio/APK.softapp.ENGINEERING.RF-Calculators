@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power Unit Conversion Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body { background-color: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 2rem; line-height: 1.5; }
+header { margin-bottom: 2rem; }
+h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+.desc-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; color: var(--text-muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.input-row { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace;}
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 6px; text-align: center; }
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.1rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 6px; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 8px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Power Unit Conversion</h1>
+    <div class="desc-box">
+        A universal converter between common RF power and voltage units. Calculations involving voltage (dBµV, V) assume a system impedance of 50 &Omega;.
+    </div>
+</header>
+
+<div class="grid">
+    <div class="card">
+        <h3>Power Level (dBm)</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Set Base Power (dBm)</label>
+            </div>
+            <div class="input-row">
+                <input type="range" id="pwrSlider" min="-120" max="60" step="0.1" value="0">
+                <input type="number" id="pwrInput" min="-120" max="60" step="0.1" value="0">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-cell"><div class="kpi-label">Watts (W)</div><div class="kpi-value" id="valW">0.001</div></div>
+            <div class="kpi-cell"><div class="kpi-label">Milliwatts (mW)</div><div class="kpi-value" id="valMw">1.000</div></div>
+            <div class="kpi-cell"><div class="kpi-label">Microwatts (µW)</div><div class="kpi-value" id="valUw">1000.0</div></div>
+            <div class="kpi-cell"><div class="kpi-label">dBW</div><div class="kpi-value" id="valDbw">-30.00</div></div>
+            <div class="kpi-cell"><div class="kpi-label">dBµV (50&Omega;)</div><div class="kpi-value" id="valDbuv">107.00</div></div>
+            <div class="kpi-cell"><div class="kpi-label">Volts RMS (50&Omega;)</div><div class="kpi-value" id="valV">0.224</div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Log-Scale Comparison</h3>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-box">
+    P<sub>(W)</sub> = 10<sup>(dBm/10)</sup> / 1000 &nbsp;&nbsp;|&nbsp;&nbsp; dBW = dBm - 30 &nbsp;&nbsp;|&nbsp;&nbsp; dB&mu;V = dBm + 10&times;log<sub>10</sub>(50) + 90
+</div>
+
+<script>
+    const pwrSlider = document.getElementById('pwrSlider');
+    const pwrInput = document.getElementById('pwrInput');
+    const els = {
+        W: document.getElementById('valW'),
+        mW: document.getElementById('valMw'),
+        uW: document.getElementById('valUw'),
+        dBW: document.getElementById('valDbw'),
+        dBuV: document.getElementById('valDbuv'),
+        V: document.getElementById('valV')
+    };
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        update();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function sync(e) {
+        let val = parseFloat(e.target.value);
+        if(isNaN(val)) return;
+        if(e.target === pwrSlider) pwrInput.value = val;
+        if(e.target === pwrInput) pwrSlider.value = val;
+        update();
+    }
+
+    pwrSlider.addEventListener('input', sync);
+    pwrInput.addEventListener('input', sync);
+
+    function formatNumber(num) {
+        if(num === 0) return "0";
+        if(Math.abs(num) < 0.001 || Math.abs(num) > 9999) return num.toExponential(3);
+        return num.toFixed(3).replace(/\.?0+$/, '');
+    }
+
+    function update() {
+        let dbm = parseFloat(pwrInput.value);
+        if(isNaN(dbm)) dbm = 0;
+        
+        let W = Math.pow(10, dbm / 10) / 1000;
+        let mW = W * 1000;
+        let uW = W * 1e6;
+        let dbw = dbm - 30;
+        let dbuv = dbm + 10 * Math.log10(50) + 90; // dBm + 107
+        let V = Math.sqrt(W * 50);
+
+        els.W.textContent = formatNumber(W);
+        els.mW.textContent = formatNumber(mW);
+        els.uW.textContent = formatNumber(uW);
+        els.dBW.textContent = dbw.toFixed(2);
+        els.dBuV.textContent = dbuv.toFixed(2);
+        els.V.textContent = formatNumber(V);
+
+        drawCanvas(dbm, dbw, dbuv);
+    }
+
+    function drawCanvas(dbm, dbw, dbuv) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const margin = 40;
+        const graphW = w - margin * 2;
+        const graphH = h - margin * 2;
+
+        const data = [
+            { label: 'dBm', val: dbm, color: '#38bdf8', min: -120, max: 60 },
+            { label: 'dBW', val: dbw, color: '#22d3ee', min: -150, max: 30 },
+            { label: 'dBµV', val: dbuv, color: '#10b981', min: -13, max: 167 }
+        ];
+
+        const barHeight = graphH / (data.length * 1.5);
+        const gap = barHeight * 0.5;
+
+        data.forEach((d, i) => {
+            let y = margin + i * (barHeight + gap);
+            
+            // Map min/max to 0-graphW
+            let range = d.max - d.min;
+            let norm = (d.val - d.min) / range;
+            if(norm < 0) norm = 0;
+            if(norm > 1) norm = 1;
+            let bw = norm * graphW;
+
+            // Background track
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(margin, y, graphW, barHeight);
+
+            // Bar
+            ctx.fillStyle = d.color;
+            ctx.fillRect(margin, y, bw, barHeight);
+
+            // Label
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '14px system-ui';
+            ctx.textAlign = 'left';
+            ctx.fillText(d.label, margin, y - 5);
+            
+            ctx.textAlign = 'right';
+            ctx.fillText(d.val.toFixed(1), margin + graphW, y - 5);
+        });
+    }
+
+    resizeCanvas();
+</script>
+</body>
+</html>

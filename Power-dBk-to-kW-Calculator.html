@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power: dBk to kW Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+}
+.header { margin-bottom: 20px; }
+.desc-box {
+    border-left: 4px solid var(--accent-blue);
+    background: var(--card-bg);
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 0 4px 4px 0;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+@media(max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+}
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.control-group { margin-bottom: 15px; }
+.control-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 0.95em;
+}
+.control-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] {
+    width: 90px;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    color: var(--text-main);
+    padding: 5px;
+    border-radius: 4px;
+}
+.kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 20px;
+}
+.kpi-cell {
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    padding: 15px;
+    border-radius: 6px;
+    text-align: center;
+}
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-bottom: 5px;
+}
+.kpi-value {
+    font-family: monospace;
+    font-size: 1.3em;
+    color: var(--accent-cyan);
+}
+.canvas-wrapper {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+}
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.formula-section {
+    margin-top: 20px;
+    padding: 15px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    font-family: monospace;
+    color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>Power: dBk to kW Calculator</h1>
+</div>
+<div class="desc-box">
+    Converts power from decibels relative to 1 kilowatt (dBk) to linear kilowatts (kW) and watts (W).
+</div>
+<div class="grid">
+    <div class="card controls-card">
+        <h2>Controls</h2>
+        <div id="controls-container"></div>
+        <div class="kpi-grid" id="kpi-container"></div>
+    </div>
+    
+    <div class="card visualization-card">
+        <h2>Visualization</h2>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+<div class="formula-section">
+    <strong>Formula:</strong> kW = 10^(dBk/10) | W = kW * 1000
+</div>
+
+<script>
+const canvas = document.getElementById('vizCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+const controls = [{"id": "dbk", "label": "Power (dBk)", "min": -10, "max": 30, "step": 0.1, "default": 10}];
+const kpis = [{"id": "kw", "label": "Power (kW)"}, {"id": "w", "label": "Power (W)"}, {"id": "dbm", "label": "Power (dBm)"}];
+const controlsContainer = document.getElementById('controls-container');
+const kpiContainer = document.getElementById('kpi-container');
+let state = {};
+window.calcData = {};
+
+controls.forEach(ctrl => {
+    state[ctrl.id] = ctrl.default;
+    const group = document.createElement('div');
+    group.className = 'control-group';
+    
+    const header = document.createElement('div');
+    header.className = 'control-header';
+    header.innerHTML = `<span>${ctrl.label}</span><span id="label-${ctrl.id}">${ctrl.default}</span>`;
+    
+    const inputWrapper = document.createElement('div');
+    inputWrapper.className = 'control-input';
+    
+    let extraAttrs = "";
+    if (ctrl.options) extraAttrs = "style='display:none;'";
+    
+    let selectHtml = "";
+    if (ctrl.options) {
+        selectHtml = `<select id="sel-${ctrl.id}" style="flex:1; background:var(--bg-dark); color:white; border:1px solid var(--card-border); padding:5px;">`;
+        ctrl.options.forEach((opt, idx) => {
+            selectHtml += `<option value="${idx}">${opt.name}</option>`;
+        });
+        selectHtml += `</select>`;
+    }
+    
+    inputWrapper.innerHTML = selectHtml + `
+        <input type="range" id="slider-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+        <input type="number" id="num-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+    `;
+    
+    group.appendChild(header);
+    group.appendChild(inputWrapper);
+    controlsContainer.appendChild(group);
+    
+    const sync = (val) => {
+        let v = parseFloat(val);
+        if(isNaN(v)) return;
+        if(v < ctrl.min) v = ctrl.min;
+        if(v > ctrl.max) v = ctrl.max;
+        document.getElementById(`slider-${ctrl.id}`).value = v;
+        if (!ctrl.options) document.getElementById(`num-${ctrl.id}`).value = v;
+        state[ctrl.id] = v;
+        document.getElementById(`label-${ctrl.id}`).textContent = ctrl.options ? ctrl.options[v].name : v;
+        updateValues();
+    };
+    
+    if (ctrl.options) {
+        document.getElementById(`sel-${ctrl.id}`).onchange = (e) => sync(e.target.value);
+    } else {
+        document.getElementById(`slider-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+        document.getElementById(`num-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+    }
+});
+
+kpis.forEach(kpi => {
+    const cell = document.createElement('div');
+    cell.className = 'kpi-cell';
+    cell.innerHTML = `<div class="kpi-label">${kpi.label}</div><div class="kpi-value" id="kpi-${kpi.id}">-</div>`;
+    kpiContainer.appendChild(cell);
+});
+
+function updateValues() {
+    
+            const kw = Math.pow(10, state.dbk / 10);
+            const w = kw * 1000;
+            const dbm = 10 * Math.log10(w * 1000); // 1 W = 1000 mW
+            
+            document.getElementById('kpi-kw').textContent = kw.toFixed(2);
+            document.getElementById('kpi-w').textContent = w.toFixed(0);
+            document.getElementById('kpi-dbm').textContent = dbm.toFixed(2);
+            window.calcData = { dbk: state.dbk, kw };
+        
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+            const w = canvas.width, h = canvas.height;
+            const r = Math.min(w, h) / 3;
+            
+            // Draw circle proportional to log power
+            ctx.beginPath();
+            ctx.arc(w/2, h/2, r, 0, 2*Math.PI);
+            ctx.fillStyle = '#334155'; ctx.fill();
+            
+            // Active power
+            const ratio = (window.calcData.dbk + 10) / 40; // -10 to 30 scale
+            ctx.beginPath();
+            ctx.arc(w/2, h/2, r * ratio, 0, 2*Math.PI);
+            ctx.fillStyle = '#f59e0b'; ctx.fill();
+            
+            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 20px monospace'; ctx.textAlign='center';
+            if(ratio > 0.3) ctx.fillText(window.calcData.kw.toFixed(1) + ' kW', w/2, h/2 + 6);
+        
+}
+
+// Initialize
+setTimeout(() => { resizeCanvas(); updateValues(); }, 50);
+</script>
+</body>
+</html>

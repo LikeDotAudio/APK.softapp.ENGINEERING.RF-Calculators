@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RF Phase Noise to Jitter Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"] {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>RF Phase Noise to Jitter Calculator</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts single-sideband phase noise L(f) over an integration bandwidth to RMS jitter. (Simplified flat phase noise assumption for this tool).</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Phase Noise L(f) [dBc/Hz]</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="pn-slider" min="-160" max="-60" step="1" value="-100">
+        <input type="number" id="pn-input" min="-160" max="-60" step="1" value="-100">
+      </div>
+    </div>
+    
+    <div class="control-group">
+      <div class="control-header">
+        <label>Carrier Frequency (MHz)</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="freq-slider" min="1" max="10000" step="1" value="1000">
+        <input type="number" id="freq-input" min="1" max="10000" step="1" value="1000">
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <label>Integration BW (MHz)</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="bw-slider" min="0.1" max="100" step="0.1" value="10">
+        <input type="number" id="bw-input" min="0.1" max="100" step="0.1" value="10">
+      </div>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">RMS Jitter (ps)</div>
+        <div class="kpi-value" id="ps-out">0.00</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">RMS Jitter (fs)</div>
+        <div class="kpi-value" id="fs-out">0.00</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Jitter (deg)</div>
+        <div class="kpi-value" id="deg-out">0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  Jitter<sub>rms</sub> = &radic;(2 &times; 10<sup>L/10</sup> &times; BW) / (2&pi;f<sub>0</sub>)
+</div>
+
+<script>
+const pnSlider = document.getElementById('pn-slider');
+const pnInput = document.getElementById('pn-input');
+const freqSlider = document.getElementById('freq-slider');
+const freqInput = document.getElementById('freq-input');
+const bwSlider = document.getElementById('bw-slider');
+const bwInput = document.getElementById('bw-input');
+
+const psOut = document.getElementById('ps-out');
+const fsOut = document.getElementById('fs-out');
+const degOut = document.getElementById('deg-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+function setupSync(slider, input) {
+  slider.addEventListener('input', () => { input.value = slider.value; calculate(); });
+  input.addEventListener('input', () => { slider.value = input.value; calculate(); });
+}
+
+setupSync(pnSlider, pnInput);
+setupSync(freqSlider, freqInput);
+setupSync(bwSlider, bwInput);
+
+function calculate() {
+  const L = parseFloat(pnInput.value) || -100;
+  const f0_MHz = parseFloat(freqInput.value) || 1000;
+  const f0_Hz = f0_MHz * 1e6;
+  const bw_MHz = parseFloat(bwInput.value) || 10;
+  const bw_Hz = bw_MHz * 1e6;
+  
+  // Integrated phase noise power ratio
+  const intPower = 2 * Math.pow(10, L / 10) * bw_Hz;
+  const phaseErrorRad = Math.sqrt(intPower);
+  
+  const jitterSec = phaseErrorRad / (2 * Math.PI * f0_Hz);
+  const jitterPs = jitterSec * 1e12;
+  const jitterFs = jitterSec * 1e15;
+  const jitterDeg = phaseErrorRad * (180 / Math.PI);
+  
+  psOut.textContent = jitterPs.toFixed(3);
+  fsOut.textContent = jitterFs.toFixed(0);
+  degOut.textContent = jitterDeg.toFixed(4);
+  
+  drawPlot(L);
+}
+
+function drawPlot(L) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  const padding = 40;
+  const graphWidth = width - padding * 2;
+  const graphHeight = height - padding * 2;
+  
+  // Y-axis (-160 to -60)
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let i=0; i<=5; i++) {
+    const y = padding + (graphHeight * i / 5);
+    ctx.moveTo(padding, y);
+    ctx.lineTo(width - padding, y);
+    
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px sans-serif';
+    ctx.fillText((-60 - 20*i) + '', 10, y + 4);
+  }
+  ctx.stroke();
+  
+  // Phase noise floor visualization
+  const yL = padding + graphHeight * ((-60 - L) / 100);
+  
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.2)';
+  ctx.fillRect(padding, yL, graphWidth, height - padding - yL);
+  
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padding, yL);
+  ctx.lineTo(width - padding, yL);
+  ctx.stroke();
+  
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(`L(f) = ${L} dBc/Hz`, width/2 - 40, yL - 10);
+  
+  // X axis (f)
+  ctx.fillText('Frequency Offset', width/2 - 40, height - 10);
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

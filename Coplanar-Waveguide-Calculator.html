@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPW Impedance Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin:0; padding: 20px; line-height: 1.5; }
+.header { margin-bottom: 20px; }
+.header h1 { margin: 0 0 10px 0; color: var(--accent-cyan); }
+.desc-box { border-left: 4px solid var(--accent-blue); padding: 15px; background: rgba(56, 189, 248, 0.05); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.desc-box p { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.card h3 { margin-top: 0; color: var(--text-main); border-bottom: 1px solid var(--card-border); padding-bottom: 10px; margin-bottom: 20px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; color: var(--text-muted); }
+.control-input { display: flex; gap: 15px; align-items: center; }
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] { width: 100px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px; border-radius: 4px; font-family: monospace; font-size: 1em; }
+input[type=number]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); text-align: center; }
+.kpi-label { font-size: 0.85em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula { margin-top: 20px; padding: 15px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); font-family: monospace; color: var(--accent-amber); text-align: center; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>CPW Impedance Calculator</h1>
+</div>
+<div class="desc-box">
+    <p>Calculate impedance (Z₀) of a Coplanar Waveguide using conformal mapping parameters and elliptic integrals.</p>
+</div>
+<div class="grid">
+    <div class="card controls">
+        <h3>Parameters</h3>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Center Strip Width (W) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="W_slider" min="0.1" max="10" step="0.1" value="2.0">
+                <input type="number" id="W_num" min="0.1" max="10" step="0.1" value="2.0">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Gap (G) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="G_slider" min="0.05" max="5" step="0.05" value="0.5">
+                <input type="number" id="G_num" min="0.05" max="5" step="0.05" value="0.5">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Substrate Height (h) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="h_slider" min="0.1" max="5" step="0.1" value="1.6">
+                <input type="number" id="h_num" min="0.1" max="5" step="0.1" value="1.6">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Relative Permittivity (εr) ()</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="er_slider" min="2" max="12" step="0.1" value="4.4">
+                <input type="number" id="er_num" min="2" max="12" step="0.1" value="4.4">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Impedance (Z₀)</div>
+                <div class="kpi-value" id="z0">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Effective εr (εeff)</div>
+                <div class="kpi-value" id="eeff">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Phase Vel (v_p)</div>
+                <div class="kpi-value" id="vp">-</div>
+            </div>
+
+        </div>
+    </div>
+    <div class="card visualization">
+        <h3>Visualization</h3>
+        <div class="canvas-wrapper">
+            <canvas id="visCanvas"></canvas>
+        </div>
+        <div class="formula">
+Z₀ = (30π / √εeff) × K(k')/K(k)
+εeff = 1 + (εr-1)/2 × [K(k3)/K'(k3)] / [K(k1)/K'(k1)]
+        </div>
+    </div>
+</div>
+<script>
+
+const canvas = document.getElementById('visCanvas');
+const ctx = canvas.getContext('2d');
+let width = canvas.width;
+let height = canvas.height;
+
+function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    width = canvas.width;
+    height = canvas.height;
+    update();
+}
+window.addEventListener('resize', resize);
+
+function sync(id) {
+    const slider = document.getElementById(id + '_slider');
+    const num = document.getElementById(id + '_num');
+    slider.addEventListener('input', (e) => { num.value = e.target.value; update(); });
+    num.addEventListener('input', (e) => { slider.value = e.target.value; update(); });
+}
+
+function getVal(id) {
+    return parseFloat(document.getElementById(id + '_num').value);
+}
+
+function setKpi(id, val, unit) {
+    document.getElementById(id).innerText = isNaN(val) ? "Error" : val.toFixed(2) + " " + unit;
+}
+
+['W', 'G', 'h', 'er'].forEach(sync);
+
+function ellipK(k) {
+    // Approx for elliptic integral K(k)
+    const k2 = k*k;
+    const kp2 = 1 - k2;
+    if (k2 < 0.5) {
+        return (Math.PI/2)*(1 + k2/4 + 9*k2*k2/64);
+    } else {
+        return Math.log(4/Math.sqrt(kp2));
+    }
+}
+
+function K_ratio(k) {
+    const kp = Math.sqrt(1 - k*k);
+    if (k <= 0.707) {
+        return (1/Math.PI)*Math.log(2*(1+Math.sqrt(kp))/(1-Math.sqrt(kp)));
+    } else {
+        return Math.PI/Math.log(2*(1+Math.sqrt(k))/(1-Math.sqrt(k)));
+    }
+}
+
+function update() {
+    const W = getVal('W');
+    const G = getVal('G');
+    const h = getVal('h');
+    const er = getVal('er');
+    
+    // CPW equations
+    const a = W/2;
+    const b = a + G;
+    const k1 = a/b;
+    const k1_p = Math.sqrt(1 - k1*k1);
+    
+    const h_m = h;
+    const t1 = Math.sinh(Math.PI*a/(2*h_m));
+    const t2 = Math.sinh(Math.PI*b/(2*h_m));
+    const k3 = t1/t2;
+    const k3_p = Math.sqrt(1 - k3*k3);
+    
+    const Kk1 = K_ratio(k1);
+    const Kk3 = K_ratio(k3);
+    
+    const eeff = 1 + (er - 1)/2 * (Kk3/Kk1);
+    const z0 = 30 * Math.PI / Math.sqrt(eeff) * (1/Kk1);
+    const vp = 299792458 / Math.sqrt(eeff) / 1e6; // in Mm/s
+    
+    setKpi('z0', z0, 'Ω');
+    setKpi('eeff', eeff, '');
+    setKpi('vp', vp, 'Mm/s');
+    
+    draw(W, G, h);
+}
+
+function draw(W, G, h) {
+    ctx.clearRect(0,0,width,height);
+    const cx = width/2;
+    const cy = height/2;
+    const scale = Math.min(width/20, height/10);
+    
+    const sw = W * scale;
+    const sg = G * scale;
+    const sh = h * scale;
+    
+    // substrate
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 10*scale, cy, 20*scale, sh);
+    ctx.strokeStyle = '#334155';
+    ctx.strokeRect(cx - 10*scale, cy, 20*scale, sh);
+    
+    // center strip
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx - sw/2, cy - 4, sw, 4);
+    
+    // ground planes
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(cx - 10*scale, cy - 4, 10*scale - sw/2 - sg, 4);
+    ctx.fillRect(cx + sw/2 + sg, cy - 4, 10*scale - sw/2 - sg, 4);
+    
+    // labels
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('W', cx, cy - 10);
+    ctx.fillText('G', cx + sw/2 + sg/2, cy - 10);
+    ctx.fillText('G', cx - sw/2 - sg/2, cy - 10);
+    ctx.fillText('h', cx - 10*scale - 15, cy + sh/2);
+}
+
+setTimeout(resize, 100);
+
+</script>
+</body>
+</html>

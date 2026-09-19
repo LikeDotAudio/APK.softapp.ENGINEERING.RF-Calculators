@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar Range Equation Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
+  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
+}
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+.header { margin-bottom: 20px; }
+.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
+.input-row { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
+input[type="number"] { width: 90px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
+.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-family: monospace; color: var(--accent-emerald); font-size: 1.25em; font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); margin: 5px 0;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Radar Range Equation</h1>
+</div>
+<div class="description-box">
+  Calculates the maximum detection range of a radar system based on the classical Radar Range Equation.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Transmit Power (Pt) [kW]</span><span id="pt-val">100 kW</span></div>
+      <div class="input-row">
+        <input type="range" id="pt-slide" min="1" max="10000" step="1" value="100">
+        <input type="number" id="pt-num" min="1" max="10000" step="1" value="100">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Gain (G) [dBi]</span><span id="g-val">30 dBi</span></div>
+      <div class="input-row">
+        <input type="range" id="g-slide" min="10" max="50" step="0.5" value="30">
+        <input type="number" id="g-num" min="10" max="50" step="0.5" value="30">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency [GHz]</span><span id="f-val">10 GHz</span></div>
+      <div class="input-row">
+        <input type="range" id="f-slide" min="1" max="40" step="0.1" value="10">
+        <input type="number" id="f-num" min="1" max="40" step="0.1" value="10">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>RCS (σ) [m²]</span><span id="rcs-val">1 m²</span></div>
+      <div class="input-row">
+        <input type="range" id="rcs-slide" min="0.01" max="1000" step="0.01" value="1">
+        <input type="number" id="rcs-num" min="0.01" max="1000" step="0.01" value="1">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Min Detectable Signal (Smin) [dBm]</span><span id="smin-val">-100 dBm</span></div>
+      <div class="input-row">
+        <input type="range" id="smin-slide" min="-120" max="-80" step="1" value="-100">
+        <input type="number" id="smin-num" min="-120" max="-80" step="1" value="-100">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Max Range (km)</div><div class="kpi-value" id="kpi-rkm">0.0</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Max Range (nmi)</div><div class="kpi-value" id="kpi-rnmi">0.0</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Range vs RCS (σ)</h3>
+    <div class="canvas-wrapper">
+      <canvas id="plot"></canvas>
+    </div>
+  </div>
+</div>
+<div class="formula-section">
+  <div class="formula">R_{max} = \sqrt[4]{\frac{P_t \cdot G^2 \cdot \lambda^2 \cdot \sigma}{(4\pi)^3 \cdot S_{min}}}</div>
+</div>
+<script>
+const c = 299792458;
+const ids = ['pt', 'g', 'f', 'rcs', 'smin'];
+const els = {};
+ids.forEach(id => {
+  els[id] = { s: document.getElementById(id+'-slide'), n: document.getElementById(id+'-num'), v: document.getElementById(id+'-val') };
+  const u = id==='pt'?'kW':id==='g'?'dBi':id==='f'?'GHz':id==='rcs'?'m²':'dBm';
+  els[id].s.oninput = () => { els[id].n.value = els[id].s.value; els[id].v.innerText = `${els[id].s.value} ${u}`; update(); };
+  els[id].n.oninput = () => { els[id].s.value = els[id].n.value; els[id].v.innerText = `${els[id].n.value} ${u}`; update(); };
+});
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+window.onresize = () => { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); };
+
+function calcRange(pt_w, g_lin, lambda, rcs, smin_w) {
+  return Math.pow((pt_w * Math.pow(g_lin, 2) * Math.pow(lambda, 2) * rcs) / (Math.pow(4 * Math.PI, 3) * smin_w), 0.25);
+}
+
+function update() {
+  const pt_w = parseFloat(els.pt.n.value) * 1000;
+  const g_lin = Math.pow(10, parseFloat(els.g.n.value) / 10);
+  const lambda = c / (parseFloat(els.f.n.value) * 1e9);
+  const rcs = parseFloat(els.rcs.n.value);
+  const smin_w = Math.pow(10, (parseFloat(els.smin.n.value) - 30) / 10);
+  
+  const rmax = calcRange(pt_w, g_lin, lambda, rcs, smin_w);
+  document.getElementById('kpi-rkm').innerText = (rmax / 1000).toFixed(2);
+  document.getElementById('kpi-rnmi').innerText = (rmax * 0.000539957).toFixed(2);
+  
+  draw(pt_w, g_lin, lambda, smin_w, rcs, rmax);
+}
+
+function draw(pt_w, g_lin, lambda, smin_w, cur_rcs, cur_rmax) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width, h = canvas.height, margin = 40;
+  
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(margin, margin); ctx.lineTo(margin, h-margin); ctx.lineTo(w-10, h-margin); ctx.stroke();
+  
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  let pts = [];
+  let max_r = 0;
+  for(let i=0; i<=100; i++) {
+    let rcs_i = 0.01 + (i/100) * 99.99; // 0.01 to 100
+    let r = calcRange(pt_w, g_lin, lambda, rcs_i, smin_w);
+    if(r > max_r) max_r = r;
+    pts.push({x: rcs_i, y: r});
+  }
+  
+  pts.forEach((p, i) => {
+    let px = margin + (p.x / 100) * (w - margin - 10);
+    let py = h - margin - (p.y / max_r) * (h - 2*margin);
+    if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  
+  ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+  ctx.fillText('RCS (0 to 100 m²)', w/2, h - 10);
+  
+  // Highlight point
+  if(cur_rcs <= 100) {
+    let hx = margin + (cur_rcs / 100) * (w - margin - 10);
+    let hy = h - margin - (cur_rmax / max_r) * (h - 2*margin);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.arc(hx, hy, 5, 0, 2*Math.PI); ctx.fill();
+  }
+}
+window.onresize();
+</script>
+</body>
+</html>

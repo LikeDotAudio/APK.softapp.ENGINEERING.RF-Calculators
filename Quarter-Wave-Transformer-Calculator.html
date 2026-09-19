@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quarter-Wave Transformer Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-cyan); margin: 0 0 0.5rem 0; }
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; border-radius: 0 0.5rem 0.5rem 0; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 1.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+        .input-row { display: flex; gap: 1rem; align-items: center; }
+        input[type="range"] { flex: 1; accent-color: var(--accent-blue); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.25rem 0.5rem; border-radius: 0.25rem; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 16/9; background: var(--bg-dark); border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; }
+        .formula-section code { color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Quarter-Wave Transformer Calculator</h1>
+    <p>Design λ/4 transmission lines for impedance matching.</p>
+</div>
+
+<div class="description-box">
+    <p>A quarter-wave transformer is a simple transmission line segment of length λ/4 used to match a real load impedance to a real source/line impedance. It works perfectly at the design frequency but has limited bandwidth.</p>
+</div>
+
+<div class="grid-split">
+    <div class="card controls">
+        <h3>Design Parameters</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Source Impedance (Z₁) [Ω]</label>
+                <span id="z1Val">50</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="z1Range" min="10" max="300" step="1" value="50" oninput="sync('z1', this.value)">
+                <input type="number" id="z1Num" min="10" max="300" step="1" value="50" oninput="sync('z1', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Load Impedance (Z₂) [Ω]</label>
+                <span id="z2Val">100</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="z2Range" min="10" max="300" step="1" value="100" oninput="sync('z2', this.value)">
+                <input type="number" id="z2Num" min="10" max="300" step="1" value="100" oninput="sync('z2', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Design Frequency (f₀) [MHz]</label>
+                <span id="f0Val">1000</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="f0Range" min="1" max="10000" step="1" value="1000" oninput="sync('f0', this.value)">
+                <input type="number" id="f0Num" min="1" max="10000" step="1" value="1000" oninput="sync('f0', this.value)">
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Velocity Factor (VF)</label>
+                <span id="vfVal">0.66</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="vfRange" min="0.1" max="1.0" step="0.01" value="0.66" oninput="sync('vf', this.value)">
+                <input type="number" id="vfNum" min="0.1" max="1.0" step="0.01" value="0.66" oninput="sync('vf', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div class="card visualization">
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Transformer Impedance (Zt)</div>
+                <div class="kpi-value" id="kpiZt">70.7 Ω</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Physical Length (λ/4)</div>
+                <div class="kpi-value" id="kpiLen">49.5 mm</div>
+            </div>
+        </div>
+
+        <h3>VSWR vs Frequency</h3>
+        <div class="canvas-wrapper">
+            <canvas id="plot"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-section">
+    <p><strong>Transformer Impedance:</strong> <code>Zt = √(Z₁ × Z₂)</code></p>
+    <p><strong>Physical Length:</strong> <code>L = (c × VF) / (4 × f₀)</code></p>
+    <p><strong>Input Impedance (at any length):</strong> <code>Zin = Zt × (Z₂ + jZt·tan(βl)) / (Zt + jZ₂·tan(βl))</code></p>
+</div>
+
+<script>
+const C = 299792458; // Speed of light m/s
+
+function sync(id, val) {
+    document.getElementById(id + 'Range').value = val;
+    document.getElementById(id + 'Num').value = val;
+    document.getElementById(id + 'Val').innerText = Number(val).toFixed(id==='vf'?2:0);
+    update();
+}
+
+function update() {
+    const z1 = parseFloat(document.getElementById('z1Num').value);
+    const z2 = parseFloat(document.getElementById('z2Num').value);
+    const f0 = parseFloat(document.getElementById('f0Num').value) * 1e6; // Hz
+    const vf = parseFloat(document.getElementById('vfNum').value);
+
+    const zt = Math.sqrt(z1 * z2);
+    const wavelength = (C * vf) / f0;
+    const length = wavelength / 4;
+
+    document.getElementById('kpiZt').innerText = zt.toFixed(1) + ' Ω';
+    
+    let lenStr = length < 1 ? (length*1000).toFixed(1) + ' mm' : length.toFixed(3) + ' m';
+    document.getElementById('kpiLen').innerText = lenStr;
+
+    drawPlot(z1, z2, zt, f0);
+}
+
+function drawPlot(Z0, ZL, ZT, f0) {
+    const canvas = document.getElementById('plot');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.offsetWidth;
+    const h = canvas.height = canvas.offsetHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    
+    const margin = 40;
+    const cw = w - margin * 2;
+    const ch = h - margin * 2;
+    
+    // Grid
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    for(let i=0; i<=5; i++) {
+        const y = margin + ch * (i/5);
+        ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(w-margin, y); ctx.stroke();
+    }
+    
+    // We'll plot from 0 to 2*f0
+    const fStart = 0.1 * f0;
+    const fEnd = 2.0 * f0;
+
+    // Y axis for VSWR (1 to 5)
+    const maxVswr = 5;
+    const minVswr = 1;
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('VSWR=1', margin - 38, h - margin);
+    ctx.fillText('VSWR=5', margin - 38, margin + 5);
+    ctx.fillText('0.5 f₀', margin + cw*0.25 - 15, h - margin + 15);
+    ctx.fillText('f₀', margin + cw*0.5 - 5, h - margin + 15);
+    ctx.fillText('1.5 f₀', margin + cw*0.75 - 15, h - margin + 15);
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#38bdf8'; // Blue
+    ctx.lineWidth = 2;
+
+    for (let i = 0; i <= cw; i++) {
+        const f = fStart + (i / cw) * (fEnd - fStart);
+        
+        // electrical length theta = beta * l
+        // l = lambda0 / 4 = v / (4 * f0)
+        // beta = 2 * pi * f / v
+        // theta = (2 * pi * f / v) * (v / (4 * f0)) = (pi/2) * (f / f0)
+        const theta = (Math.PI / 2) * (f / f0);
+
+        // Zin = ZT * (ZL + j*ZT*tan(theta)) / (ZT + j*ZL*tan(theta))
+        // We need complex math. Let's write the magnitude of Gamma
+        
+        const t = Math.tan(theta);
+        
+        // Numerator of Zin: ZT*(ZL + j*ZT*t)
+        // Denom of Zin: ZT + j*ZL*t
+        const numRe = ZT * ZL;
+        const numIm = ZT * ZT * t;
+        const denRe = ZT;
+        const denIm = ZL * t;
+        
+        // Zin = (numRe + j*numIm) / (denRe + j*denIm)
+        const denMag2 = denRe*denRe + denIm*denIm;
+        const zinRe = (numRe*denRe + numIm*denIm) / denMag2;
+        const zinIm = (numIm*denRe - numRe*denIm) / denMag2;
+        
+        // Gamma = (Zin - Z0) / (Zin + Z0)
+        const gNumRe = zinRe - Z0;
+        const gNumIm = zinIm;
+        const gDenRe = zinRe + Z0;
+        const gDenIm = zinIm;
+        
+        const gammaMag = Math.sqrt((gNumRe*gNumRe + gNumIm*gNumIm) / (gDenRe*gDenRe + gDenIm*gDenIm));
+        let vswr = (1 + gammaMag) / (1 - gammaMag);
+        if (vswr > maxVswr || isNaN(vswr)) vswr = maxVswr;
+        
+        const xCanvas = margin + i;
+        const yCanvas = margin + ch - ((vswr - minVswr) / (maxVswr - minVswr)) * ch;
+
+        if (i === 0) ctx.moveTo(xCanvas, yCanvas);
+        else ctx.lineTo(xCanvas, yCanvas);
+    }
+    ctx.stroke();
+
+    // Mark f0
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)'; // Rose dashed
+    ctx.setLineDash([5, 5]);
+    ctx.moveTo(margin + cw/2, margin);
+    ctx.lineTo(margin + cw/2, h - margin);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>

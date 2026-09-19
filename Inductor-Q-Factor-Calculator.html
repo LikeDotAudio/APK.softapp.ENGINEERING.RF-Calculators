@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inductor Q Factor Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 20px; }
+        .header h1 { margin: 0 0 10px 0; color: var(--accent-blue); }
+        .desc-box { border-left: 4px solid var(--accent-blue); background: var(--card-bg); padding: 15px; margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--text-muted); font-size: 14px; }
+        .control-inputs { display: flex; gap: 10px; align-items: center; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 5px; border-radius: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-value { font-family: monospace; font-size: 1.2rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; position: relative; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .formula-box { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Inductor Q Factor Calculator</h1>
+    </div>
+    <div class="desc-box">
+        <p>Calculates the Quality Factor (Q) of an inductor based on its inductance, series resistance, and operating frequency. The self-resonant frequency (SRF) is estimated assuming a typical parasitic capacitance of 0.5pF.</p>
+    </div>
+    <div class="grid">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><label>Inductance (nH)</label><span>1 nH - 1 mH</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="ind-slider" min="1" max="1000000" step="1" value="1000" oninput="sync('ind', this.value); calc()">
+                    <input type="number" id="ind-num" min="1" max="1000000" step="1" value="1000" oninput="sync('ind', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Frequency (MHz)</label><span>1 MHz - 10 GHz</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="freq-slider" min="1" max="10000" step="1" value="100" oninput="sync('freq', this.value); calc()">
+                    <input type="number" id="freq-num" min="1" max="10000" step="1" value="100" oninput="sync('freq', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Series Resistance (Ω)</label><span>0.01 Ω - 100 Ω</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="res-slider" min="0.01" max="100" step="0.01" value="1" oninput="sync('res', this.value); calc()">
+                    <input type="number" id="res-num" min="0.01" max="100" step="0.01" value="1" oninput="sync('res', this.value); calc()">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Q Factor</div>
+                    <div class="kpi-value" id="out-q">0</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Reactance (X_L)</div>
+                    <div class="kpi-value" id="out-xl">0 Ω</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Estimated SRF</div>
+                    <div class="kpi-value" id="out-srf">0 MHz</div>
+                </div>
+            </div>
+        </div>
+        <div class="card visualization">
+            <div class="canvas-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="formula-box">
+        Q = X_L / R = (2πfL) / R &nbsp; | &nbsp; SRF ≈ 1 / (2π√(L·C_p))
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function sync(id, val) {
+            document.getElementById(id + '-slider').value = val;
+            document.getElementById(id + '-num').value = val;
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width * window.devicePixelRatio;
+            canvas.height = height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+
+        function calc() {
+            const L = parseFloat(document.getElementById('ind-num').value) * 1e-9;
+            const f_MHz = parseFloat(document.getElementById('freq-num').value);
+            const f = f_MHz * 1e6;
+            const R = parseFloat(document.getElementById('res-num').value);
+            
+            const XL = 2 * Math.PI * f * L;
+            const Q = XL / R;
+            const Cp = 0.5e-12; // 0.5pF parasite
+            let srf = 1 / (2 * Math.PI * Math.sqrt(L * Cp));
+            
+            document.getElementById('out-q').innerText = Q.toFixed(1);
+            document.getElementById('out-xl').innerText = XL >= 1000 ? (XL/1000).toFixed(2) + ' kΩ' : XL.toFixed(2) + ' Ω';
+            document.getElementById('out-srf').innerText = (srf / 1e6).toFixed(1) + ' MHz';
+
+            drawChart(L, R, f_MHz);
+        }
+
+        function drawChart(L, R, currentF_MHz) {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Grid
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for(let i = 0; i <= 10; i++) {
+                let x = 40 + (width - 60) * (i / 10);
+                let y = 20 + (height - 60) * (i / 10);
+                ctx.moveTo(x, 20); ctx.lineTo(x, height - 40);
+                ctx.moveTo(40, y); ctx.lineTo(width - 20, y);
+            }
+            ctx.stroke();
+
+            // Plot Q vs Freq
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let maxQ = 0;
+            const pts = [];
+            for (let i = 0; i <= 100; i++) {
+                let f_mhz = 1 + (10000 - 1) * (i / 100);
+                // log scale approximation for visual
+                let log_f = Math.pow(10, Math.log10(1) + (Math.log10(10000) - Math.log10(1)) * (i/100));
+                let XL = 2 * Math.PI * (log_f * 1e6) * L;
+                let qVal = XL / R;
+                if (qVal > maxQ) maxQ = qVal;
+                pts.push({f: log_f, q: qVal});
+            }
+            
+            if (maxQ === 0) maxQ = 1;
+
+            pts.forEach((pt, i) => {
+                let x = 40 + (width - 60) * (Math.log10(pt.f) / 4); // log10(10000) = 4
+                let y = (height - 40) - ((pt.q / maxQ) * (height - 60));
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Current point
+            let currentX = 40 + (width - 60) * (Math.log10(currentF_MHz) / 4);
+            let currentXL = 2 * Math.PI * (currentF_MHz * 1e6) * L;
+            let currentQ = currentXL / R;
+            let currentY = (height - 40) - ((currentQ / maxQ) * (height - 60));
+            
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(currentX, currentY, 6, 0, 2*Math.PI);
+            ctx.fill();
+
+            // Axes
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('1 MHz', 40, height - 20);
+            ctx.fillText('10 GHz', width - 50, height - 20);
+            ctx.fillText('Q', 15, 20);
+        }
+
+        window.addEventListener('resize', () => { resizeCanvas(); calc(); });
+        resizeCanvas();
+        calc();
+    </script>
+</body>
+</html>

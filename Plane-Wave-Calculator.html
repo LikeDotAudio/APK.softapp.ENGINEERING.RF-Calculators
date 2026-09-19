@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plane Wave Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-cyan); margin: 0 0 0.5rem 0; }
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; border-radius: 0 0.5rem 0.5rem 0; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 1.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+        .input-row { display: flex; gap: 1rem; align-items: center; }
+        input[type="range"] { flex: 1; accent-color: var(--accent-blue); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.25rem 0.5rem; border-radius: 0.25rem; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 16/9; background: var(--bg-dark); border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; }
+        .formula-section code { color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Plane Wave Calculator</h1>
+    <p>Calculate E-field and H-field intensities from power density in free space.</p>
+</div>
+
+<div class="description-box">
+    <p>In free space, electromagnetic waves propagate as plane waves. The Electric field (E) and Magnetic field (H) are orthogonal and related by the intrinsic impedance of free space (η₀ ≈ 377 Ω).</p>
+</div>
+
+<div class="grid-split">
+    <div class="card controls">
+        <h3>Wave Parameters</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Power Density (Pd) [W/m²]</label>
+                <span id="pdVal">1.000</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="pdRange" min="0.001" max="100" step="0.001" value="1" oninput="sync('pd', this.value)">
+                <input type="number" id="pdNum" min="0.001" max="100" step="0.001" value="1" oninput="sync('pd', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div class="card visualization">
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Electric Field (E)</div>
+                <div class="kpi-value" id="kpiE">19.4 V/m</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Magnetic Field (H)</div>
+                <div class="kpi-value" id="kpiH">0.051 A/m</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Magnetic Flux (B)</div>
+                <div class="kpi-value" id="kpiB">0.065 µT</div>
+            </div>
+        </div>
+
+        <h3>Electromagnetic Wave Vectors</h3>
+        <div class="canvas-wrapper">
+            <canvas id="plot"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-section">
+    <p><strong>Electric Field:</strong> <code>E = √(Pd × η₀)</code> [V/m]</p>
+    <p><strong>Magnetic Field:</strong> <code>H = E / η₀ = √(Pd / η₀)</code> [A/m]</p>
+    <p><strong>Magnetic Flux Density:</strong> <code>B = μ₀ × H</code> [T]</p>
+    <p><strong>Constants:</strong> η₀ ≈ 120π ≈ 376.73 Ω (Impedance of free space), μ₀ = 4π×10⁻⁷ H/m</p>
+</div>
+
+<script>
+const ETA_0 = 376.730313;
+const MU_0 = 4 * Math.PI * 1e-7;
+
+function sync(id, val) {
+    document.getElementById(id + 'Range').value = val;
+    document.getElementById(id + 'Num').value = val;
+    document.getElementById(id + 'Val').innerText = Number(val).toFixed(3);
+    update();
+}
+
+function update() {
+    const pd = parseFloat(document.getElementById('pdNum').value);
+
+    // E = sqrt(Pd * eta0)
+    const eField = Math.sqrt(pd * ETA_0);
+    // H = E / eta0
+    const hField = eField / ETA_0;
+    // B = mu0 * H
+    const bField = MU_0 * hField * 1e6; // Convert to microTesla
+
+    document.getElementById('kpiE').innerText = eField.toFixed(2) + ' V/m';
+    document.getElementById('kpiH').innerText = hField.toFixed(4) + ' A/m';
+    document.getElementById('kpiB').innerText = bField.toFixed(3) + ' µT';
+
+    drawPlot(eField, hField);
+}
+
+function drawPlot(E, H) {
+    const canvas = document.getElementById('plot');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.offsetWidth;
+    const h = canvas.height = canvas.offsetHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw axes
+    const originX = 50;
+    const originY = h / 2;
+
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // Z axis (propagation)
+    ctx.moveTo(originX, originY);
+    ctx.lineTo(w - 20, originY);
+    // X axis (E-field)
+    ctx.moveTo(originX, 20);
+    ctx.lineTo(originX, h - 20);
+    // Y axis (H-field) - isometric perspective
+    ctx.moveTo(originX - 30, originY + 30);
+    ctx.lineTo(originX + 60, originY - 60);
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Z (Propagation)', w - 100, originY - 10);
+    ctx.fillText('X (E-field)', originX + 10, 30);
+    ctx.fillText('Y (H-field)', originX + 70, originY - 60);
+
+    // Scaling factors based on log to keep visual representation reasonable
+    const eScale = Math.log10(E + 1) * 30 + 10;
+    const hScale = Math.log10(H * 1000 + 1) * 30 + 10;
+
+    const numCycles = 2;
+    const points = 100;
+    const dx = (w - originX - 40) / points;
+
+    // Draw E field (Cyan) in X-Z plane
+    ctx.beginPath();
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    for(let i=0; i<=points; i++) {
+        const z = originX + i*dx;
+        const phase = (i/points) * Math.PI * 2 * numCycles;
+        const x = originY - Math.sin(phase) * eScale;
+        
+        if (i===0) ctx.moveTo(z, x);
+        else ctx.lineTo(z, x);
+    }
+    ctx.stroke();
+
+    // Draw H field (Amber) in Y-Z plane
+    ctx.beginPath();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    for(let i=0; i<=points; i++) {
+        const z = originX + i*dx;
+        const phase = (i/points) * Math.PI * 2 * numCycles;
+        // Project Y to isometric
+        const yVal = Math.sin(phase) * hScale;
+        // isometric projection: Y mapping to x,y
+        const isoX = z + yVal * 0.5;
+        const isoY = originY - yVal * 0.5;
+        
+        if (i===0) ctx.moveTo(isoX, isoY);
+        else ctx.lineTo(isoX, isoY);
+    }
+    ctx.stroke();
+    
+    // Draw vectors for a few points
+    for(let i=0; i<=points; i+=10) {
+        const z = originX + i*dx;
+        const phase = (i/points) * Math.PI * 2 * numCycles;
+        
+        // E vector
+        const x = originY - Math.sin(phase) * eScale;
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
+        ctx.beginPath();
+        ctx.moveTo(z, originY);
+        ctx.lineTo(z, x);
+        ctx.stroke();
+
+        // H vector
+        const yVal = Math.sin(phase) * hScale;
+        const isoX = z + yVal * 0.5;
+        const isoY = originY - yVal * 0.5;
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+        ctx.beginPath();
+        ctx.moveTo(z, originY);
+        ctx.lineTo(isoX, isoY);
+        ctx.stroke();
+    }
+}
+
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>

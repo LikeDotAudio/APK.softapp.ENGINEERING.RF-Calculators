@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noise Figure to Noise Temperature Converter</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 2rem;
+    line-height: 1.5;
+}
+header { margin-bottom: 2rem; }
+h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+.desc-box {
+    border-left: 4px solid var(--accent-blue);
+    background-color: var(--card-bg);
+    padding: 1rem;
+    margin-bottom: 2rem;
+    color: var(--text-muted);
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.input-row { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace;}
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 6px; text-align: center; }
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 6px; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 8px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Noise Figure to Noise Temperature</h1>
+    <div class="desc-box">
+        Converts Noise Figure (NF) in decibels to equivalent Noise Temperature (Te) in Kelvin, and Noise Factor (F). 
+        Standard reference temperature T₀ is assumed to be 290 K.
+    </div>
+</header>
+
+<div class="grid">
+    <div class="card">
+        <h3>Noise Parameters</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Noise Figure (dB)</label>
+            </div>
+            <div class="input-row">
+                <input type="range" id="nfSlider" min="0" max="15" step="0.1" value="3">
+                <input type="number" id="nfInput" min="0" max="100" step="0.1" value="3">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Noise Temp (Te)</div>
+                <div class="kpi-value" id="kpiTe">288.7</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Noise Factor (F)</div>
+                <div class="kpi-value" id="kpiF">2.00</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Te vs NF Curve (0-15 dB)</h3>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-box">
+    T<sub>e</sub> = T<sub>0</sub> &times; (10<sup>(NF / 10)</sup> - 1)<br>
+    where T<sub>0</sub> = 290 K<br>
+    F = 10<sup>(NF / 10)</sup>
+</div>
+
+<script>
+    const nfSlider = document.getElementById('nfSlider');
+    const nfInput = document.getElementById('nfInput');
+    const kpiTe = document.getElementById('kpiTe');
+    const kpiF = document.getElementById('kpiF');
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const T0 = 290;
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        update();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function sync(e) {
+        let val = parseFloat(e.target.value);
+        if(isNaN(val)) return;
+        if(e.target === nfSlider) nfInput.value = val;
+        if(e.target === nfInput) nfSlider.value = val;
+        update();
+    }
+
+    nfSlider.addEventListener('input', sync);
+    nfInput.addEventListener('input', sync);
+
+    function update() {
+        let NF = parseFloat(nfInput.value);
+        if(isNaN(NF)) NF = 0;
+        
+        let F = Math.pow(10, NF / 10);
+        let Te = T0 * (F - 1);
+
+        kpiF.textContent = F.toFixed(2);
+        kpiTe.textContent = Te.toFixed(1) + ' K';
+
+        drawCanvas(NF, Te);
+    }
+
+    function drawCanvas(currentNF, currentTe) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const margin = 40;
+        const graphW = w - margin * 2;
+        const graphH = h - margin * 2;
+
+        // Draw axes
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        
+        ctx.beginPath();
+        ctx.moveTo(margin, margin);
+        ctx.lineTo(margin, h - margin);
+        ctx.lineTo(w - margin, h - margin);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px system-ui';
+        ctx.textAlign = 'right';
+        ctx.fillText('Te (K)', margin - 5, margin + 10);
+        ctx.textAlign = 'center';
+        ctx.fillText('NF (dB)', w / 2, h - 10);
+
+        let maxNF = 15;
+        let maxTe = T0 * (Math.pow(10, maxNF / 10) - 1); // ~8880 K
+
+        // Draw curve
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+
+        for(let i=0; i<=graphW; i++) {
+            let nf = (i / graphW) * maxNF;
+            let te = T0 * (Math.pow(10, nf / 10) - 1);
+            
+            let px = margin + i;
+            let py = h - margin - (te / maxTe) * graphH;
+            
+            if(i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Draw point
+        if(currentNF >= 0 && currentNF <= maxNF) {
+            let px = margin + (currentNF / maxNF) * graphW;
+            let py = h - margin - (currentTe / maxTe) * graphH;
+            
+            ctx.beginPath();
+            ctx.arc(px, py, 6, 0, Math.PI*2);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = currentNF > 10 ? 'right' : 'left';
+            ctx.fillText(currentTe.toFixed(0) + ' K', px + (currentNF > 10 ? -10 : 10), py - 10);
+        }
+    }
+
+    // Init
+    resizeCanvas();
+</script>
+</body>
+</html>

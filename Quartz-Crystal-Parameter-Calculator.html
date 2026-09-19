@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quartz Crystal Parameter Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 20px; }
+        .header h1 { margin: 0 0 10px 0; color: var(--accent-blue); }
+        .desc-box { border-left: 4px solid var(--accent-blue); background: var(--card-bg); padding: 15px; margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--text-muted); font-size: 14px; }
+        .control-inputs { display: flex; gap: 10px; align-items: center; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 5px; border-radius: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-value { font-family: monospace; font-size: 1.2rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; position: relative; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .formula-box { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Quartz Crystal Parameter Calculator</h1>
+    </div>
+    <div class="desc-box">
+        <p>Calculates the series and parallel resonant frequencies of a quartz crystal based on its motional parameters.</p>
+    </div>
+    <div class="grid">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><label>Motional Inductance L1 (mH)</label><span>1 - 100000</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="l1-slider" min="1" max="100000" step="1" value="10" oninput="sync('l1', this.value); calc()">
+                    <input type="number" id="l1-num" min="1" max="100000" step="1" value="10" oninput="sync('l1', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Motional Capacitance C1 (fP)</label><span>1 - 1000</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="c1-slider" min="1" max="1000" step="1" value="20" oninput="sync('c1', this.value); calc()">
+                    <input type="number" id="c1-num" min="1" max="1000" step="1" value="20" oninput="sync('c1', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Shunt Capacitance C0 (pF)</label><span>1 - 30</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="c0-slider" min="1" max="30" step="0.1" value="5" oninput="sync('c0', this.value); calc()">
+                    <input type="number" id="c0-num" min="1" max="30" step="0.1" value="5" oninput="sync('c0', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Series Resistance R1 (Ω)</label><span>1 - 500</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="r1-slider" min="1" max="500" step="1" value="50" oninput="sync('r1', this.value); calc()">
+                    <input type="number" id="r1-num" min="1" max="500" step="1" value="50" oninput="sync('r1', this.value); calc()">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Series Freq (fs)</div>
+                    <div class="kpi-value" id="out-fs">0 MHz</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Parallel Freq (fp)</div>
+                    <div class="kpi-value" id="out-fp">0 MHz</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Delta f</div>
+                    <div class="kpi-value" id="out-df">0 kHz</div>
+                </div>
+            </div>
+        </div>
+        <div class="card visualization">
+            <div class="canvas-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="formula-box">
+        fs = 1 / (2π√(L₁C₁)) &nbsp; | &nbsp; fp = fs × √(1 + C₁/C₀)
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function sync(id, val) {
+            document.getElementById(id + '-slider').value = val;
+            document.getElementById(id + '-num').value = val;
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width * window.devicePixelRatio;
+            canvas.height = height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+
+        function calc() {
+            const L1 = parseFloat(document.getElementById('l1-num').value) * 1e-3; // H
+            const C1 = parseFloat(document.getElementById('c1-num').value) * 1e-15; // F
+            const C0 = parseFloat(document.getElementById('c0-num').value) * 1e-12; // F
+            const R1 = parseFloat(document.getElementById('r1-num').value);
+            
+            const fs = 1 / (2 * Math.PI * Math.sqrt(L1 * C1));
+            const fp = fs * Math.sqrt(1 + C1 / C0);
+            
+            document.getElementById('out-fs').innerText = (fs / 1e6).toFixed(4) + ' MHz';
+            document.getElementById('out-fp').innerText = (fp / 1e6).toFixed(4) + ' MHz';
+            document.getElementById('out-df').innerText = ((fp - fs) / 1e3).toFixed(2) + ' kHz';
+
+            drawChart(fs, fp);
+        }
+
+        function drawChart(fs, fp) {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Draw a symbolic reactance curve
+            ctx.strokeStyle = '#334155';
+            ctx.beginPath();
+            ctx.moveTo(0, height/2);
+            ctx.lineTo(width, height/2);
+            ctx.stroke();
+            
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            
+            let xFs = width * 0.3;
+            let xFp = width * 0.7;
+            
+            ctx.beginPath();
+            for (let x = 0; x < width; x++) {
+                // simple curve to represent X(w)
+                let normF = (x - xFs) / (xFp - xFs);
+                let y;
+                if (normF < 0) {
+                    y = height/2 - 20 * normF;
+                } else if (normF < 1) {
+                    // Between series and parallel (inductive region)
+                    y = height/2 - Math.sin(normF * Math.PI) * 60;
+                } else {
+                    y = height/2 + 20 / (normF + 0.1);
+                }
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // Markers
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.arc(xFs, height/2, 5, 0, 2*Math.PI); ctx.fill();
+            
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath(); ctx.arc(xFp, height/2, 5, 0, 2*Math.PI); ctx.fill();
+            
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '14px sans-serif';
+            ctx.fillText('fs (Series)', xFs - 30, height/2 + 20);
+            ctx.fillText('fp (Parallel)', xFp - 30, height/2 + 20);
+            ctx.fillText('Reactance', 10, 20);
+        }
+
+        window.addEventListener('resize', () => { resizeCanvas(); calc(); });
+        resizeCanvas();
+        calc();
+    </script>
+</body>
+</html>

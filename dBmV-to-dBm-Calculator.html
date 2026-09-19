@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dBmV to dBm Calculator</title>
+    <style>
+        :root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header h1 { color: var(--accent-blue); margin-top:0;}
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-input-group { display: flex; gap: 1rem; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
+        .canvas-wrapper { width: 100%; height: 300px; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>dBmV to dBm Calculator</h1>
+        <p>Convert voltage level in dBmV back to absolute power in dBm.</p>
+    </div>
+    <div class="description-box">
+        For a given characteristic impedance (usually 75Ω in CATV), dBmV is related to dBm by a simple constant. For 75Ω: dBm = dBmV - 48.75.
+    </div>
+    <div class="grid-split">
+        <div class="card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header"><label>Voltage Level (dBmV)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="dbmv-slider" min="-40" max="60" step="0.1" value="0">
+                    <input type="number" id="dbmv-input" min="-40" max="60" step="0.1" value="0">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Impedance (Ω)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="z-slider" min="25" max="300" step="1" value="75">
+                    <input type="number" id="z-input" min="25" max="300" step="1" value="75">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">dBm</div>
+                    <div class="kpi-value" id="out-dbm">-48.75</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Power (mW)</div>
+                    <div class="kpi-value" id="out-mw">0.00001</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Vrms</div>
+                    <div class="kpi-value" id="out-vrms">0.001</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>CATV Signal Chain Overview</h3>
+            <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-section">dBm = dBmV - 10 &times; log&#8321;&#8320;(Z / 0.001)</div>
+    <script>
+        const vS=document.getElementById('dbmv-slider'), vI=document.getElementById('dbmv-input');
+        const zS=document.getElementById('z-slider'), zI=document.getElementById('z-input');
+        const oDbm=document.getElementById('out-dbm'), oMw=document.getElementById('out-mw'), oVrms=document.getElementById('out-vrms');
+        const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
+        function sync(s, t) { t.value = s.value; update(); }
+        vS.addEventListener('input', ()=>sync(vS, vI)); vI.addEventListener('input', ()=>sync(vI, vS));
+        zS.addEventListener('input', ()=>sync(zS, zI)); zI.addEventListener('input', ()=>sync(zI, zS));
+        function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+        window.addEventListener('resize', resize);
+        function update() {
+            const dbmv = parseFloat(vI.value), z = parseFloat(zI.value);
+            const offset = 10 * Math.log10(z / 0.001);
+            const dbm = dbmv - offset;
+            const pMw = Math.pow(10, dbm / 10);
+            const vrms = Math.pow(10, dbmv / 20) * 0.001;
+            
+            oDbm.textContent = dbm.toFixed(2);
+            oMw.textContent = pMw < 0.001 ? pMw.toExponential(2) : pMw.toFixed(4);
+            oVrms.textContent = vrms.toFixed(5);
+            draw(dbmv);
+        }
+        function draw(dbmv) {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            const w = canvas.width, h = canvas.height;
+            // Visual thermometer for dBmV
+            ctx.fillStyle = '#334155'; ctx.fillRect(w/2 - 20, 20, 40, h - 40);
+            const normalized = (dbmv + 40) / 100; // -40 to +60
+            const fillHeight = Math.max(0, Math.min(1, normalized)) * (h - 40);
+            ctx.fillStyle = '#22d3ee'; ctx.fillRect(w/2 - 20, h - 20 - fillHeight, 40, fillHeight);
+            
+            ctx.fillStyle = '#f8fafc'; ctx.font = '16px monospace'; ctx.textAlign='center';
+            ctx.fillText(dbmv.toFixed(1) + ' dBmV', w/2, h - 25 - fillHeight);
+        }
+        resize();
+    </script>
+</body>
+</html>

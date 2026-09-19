@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noise Temperature to Noise Figure Converter</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"] {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Noise Temperature to Noise Figure Converter</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts equivalent Noise Temperature (Te) in Kelvin to Noise Figure (NF) in dB and linear Noise Factor (F). This is commonly used in satellite communications and low-noise amplifier (LNA) design.</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Noise Temperature (Te) [K]</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="te-slider" min="0" max="10000" step="1" value="290">
+        <input type="number" id="te-input" min="0" max="10000" step="1" value="290">
+      </div>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Noise Figure (NF) [dB]</div>
+        <div class="kpi-value" id="nf-out">3.01</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Noise Factor (F)</div>
+        <div class="kpi-value" id="f-out">2.00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  NF = 10 &times; log<sub>10</sub>(1 + T<sub>e</sub> / 290) &nbsp;&nbsp;|&nbsp;&nbsp; F = 1 + T<sub>e</sub> / 290
+</div>
+
+<script>
+const teSlider = document.getElementById('te-slider');
+const teInput = document.getElementById('te-input');
+const nfOut = document.getElementById('nf-out');
+const fOut = document.getElementById('f-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+function syncAndCalc(source) {
+  let val = parseFloat(source.value);
+  if (source === teSlider) teInput.value = val;
+  else teSlider.value = val;
+  calculate();
+}
+
+teSlider.addEventListener('input', () => syncAndCalc(teSlider));
+teInput.addEventListener('input', () => syncAndCalc(teInput));
+
+function calculate() {
+  const te = parseFloat(teInput.value) || 0;
+  const f = 1 + (te / 290);
+  const nf = 10 * Math.log10(f);
+  
+  nfOut.textContent = nf.toFixed(2);
+  fOut.textContent = f.toFixed(3);
+  
+  drawPlot(te, nf);
+}
+
+function drawPlot(currentTe, currentNF) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  const padding = 40;
+  const graphWidth = width - padding * 2;
+  const graphHeight = height - padding * 2;
+  
+  // Draw grid
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let i=0; i<=5; i++) {
+    const y = padding + (graphHeight * i / 5);
+    ctx.moveTo(padding, y);
+    ctx.lineTo(width - padding, y);
+    const x = padding + (graphWidth * i / 5);
+    ctx.moveTo(x, padding);
+    ctx.lineTo(x, height - padding);
+  }
+  ctx.stroke();
+  
+  // Draw curve
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const maxTe = 10000;
+  const maxNF = 10 * Math.log10(1 + maxTe / 290);
+  for(let x=0; x<=maxTe; x+=100) {
+    const calcNF = 10 * Math.log10(1 + x / 290);
+    const px = padding + (x / maxTe) * graphWidth;
+    const py = height - padding - (calcNF / maxNF) * graphHeight;
+    if(x === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  
+  // Current point
+  const px = padding + (currentTe / maxTe) * graphWidth;
+  const py = height - padding - (currentNF / maxNF) * graphHeight;
+  
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(px, py, 6, 0, Math.PI*2);
+  ctx.fill();
+  
+  // Labels
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('0', padding, height - padding + 15);
+  ctx.fillText('10k K', width - padding - 20, height - padding + 15);
+  ctx.fillText('Te', width / 2, height - padding + 30);
+  ctx.save();
+  ctx.translate(padding - 30, height / 2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('NF (dB)', 0, 0);
+  ctx.restore();
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

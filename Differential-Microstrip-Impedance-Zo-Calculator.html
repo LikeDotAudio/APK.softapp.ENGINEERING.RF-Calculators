@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Differential Impedance from Z₀</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin:0; padding: 20px; line-height: 1.5; }
+.header { margin-bottom: 20px; }
+.header h1 { margin: 0 0 10px 0; color: var(--accent-cyan); }
+.desc-box { border-left: 4px solid var(--accent-blue); padding: 15px; background: rgba(56, 189, 248, 0.05); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.desc-box p { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.card h3 { margin-top: 0; color: var(--text-main); border-bottom: 1px solid var(--card-border); padding-bottom: 10px; margin-bottom: 20px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; color: var(--text-muted); }
+.control-input { display: flex; gap: 15px; align-items: center; }
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] { width: 100px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px; border-radius: 4px; font-family: monospace; font-size: 1em; }
+input[type=number]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); text-align: center; }
+.kpi-label { font-size: 0.85em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula { margin-top: 20px; padding: 15px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); font-family: monospace; color: var(--accent-amber); text-align: center; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>Differential Impedance from Z₀</h1>
+</div>
+<div class="desc-box">
+    <p>Calculate Zdiff based on single-ended impedance and S/h coupling ratio.</p>
+</div>
+<div class="grid">
+    <div class="card controls">
+        <h3>Parameters</h3>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Single-Ended Z₀ (Ω)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="Z0_slider" min="25" max="120" step="1" value="50">
+                <input type="number" id="Z0_num" min="25" max="120" step="1" value="50">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>S/h Ratio ()</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="S_h_slider" min="0.1" max="5" step="0.1" value="1.0">
+                <input type="number" id="S_h_num" min="0.1" max="5" step="0.1" value="1.0">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Differential Z (Zdiff)</div>
+                <div class="kpi-value" id="zdiff">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Coupling Coeff (K)</div>
+                <div class="kpi-value" id="coupling">-</div>
+            </div>
+
+        </div>
+    </div>
+    <div class="card visualization">
+        <h3>Visualization</h3>
+        <div class="canvas-wrapper">
+            <canvas id="visCanvas"></canvas>
+        </div>
+        <div class="formula">
+Coupling K ≈ e^(-0.9 × S/h)
+Zdiff = 2 × Z₀ × (1 - K)
+        </div>
+    </div>
+</div>
+<script>
+
+const canvas = document.getElementById('visCanvas');
+const ctx = canvas.getContext('2d');
+let width = canvas.width;
+let height = canvas.height;
+
+function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    width = canvas.width;
+    height = canvas.height;
+    update();
+}
+window.addEventListener('resize', resize);
+
+function sync(id) {
+    const slider = document.getElementById(id + '_slider');
+    const num = document.getElementById(id + '_num');
+    slider.addEventListener('input', (e) => { num.value = e.target.value; update(); });
+    num.addEventListener('input', (e) => { slider.value = e.target.value; update(); });
+}
+
+function getVal(id) {
+    return parseFloat(document.getElementById(id + '_num').value);
+}
+
+function setKpi(id, val, unit) {
+    document.getElementById(id).innerText = isNaN(val) ? "Error" : val.toFixed(2) + " " + unit;
+}
+
+['Z0', 'S_h'].forEach(sync);
+
+function update() {
+    const Z0 = getVal('Z0');
+    const S_h = getVal('S_h');
+    
+    // Simple exponential coupling approx for typical FR4
+    const K = Math.exp(-0.9 * S_h);
+    const zodd = Z0 * (1 - K);
+    const zdiff = 2 * zodd;
+    
+    setKpi('zdiff', zdiff, 'Ω');
+    setKpi('coupling', K, '');
+    
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0,0,width,height);
+    // Draw curve Zdiff vs S/h
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    // axes
+    ctx.beginPath();
+    ctx.moveTo(50, 20); ctx.lineTo(50, height-30); ctx.lineTo(width-20, height-30);
+    ctx.stroke();
+    
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const Z0 = getVal('Z0');
+    for(let x=0; x<=width-70; x+=5) {
+        let sh = 0.1 + (x/(width-70))*4.9;
+        let k = Math.exp(-0.9 * sh);
+        let zd = 2 * Z0 * (1 - k);
+        let px = 50 + x;
+        let py = height - 30 - (zd/250)*(height-50);
+        if(x==0) ctx.moveTo(px,py);
+        else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    
+    const curr_sh = getVal('S_h');
+    const curr_k = Math.exp(-0.9 * curr_sh);
+    const curr_zd = 2 * Z0 * (1 - curr_k);
+    
+    const px = 50 + ((curr_sh-0.1)/4.9)*(width-70);
+    const py = height - 30 - (curr_zd/250)*(height-50);
+    
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, 2*Math.PI);
+    ctx.fill();
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '12px monospace';
+    ctx.fillText('S/h', width/2, height-10);
+    ctx.translate(20, height/2);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillText('Zdiff', 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+setTimeout(resize, 100);
+
+</script>
+</body>
+</html>

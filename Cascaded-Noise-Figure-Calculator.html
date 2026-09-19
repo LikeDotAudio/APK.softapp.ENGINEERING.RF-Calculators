@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cascaded Noise Figure Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background-color: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        @media (max-width: 768px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex-grow: 1;
+            accent-color: var(--accent-blue);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        .formula-section {
+            margin-top: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.25rem;
+        }
+        canvas { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Cascaded Noise Figure Calculator</h1>
+        <p>Friis Formula for NF</p>
+    </div>
+    
+    <div class="description">
+        Calculates total Noise Figure for a cascade of components.
+    </div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h3>Parameters</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <label>NF 1</label>
+                    <span>dB</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="nf1-slider" min="0" max="10" step="0.1" value="2">
+                    <input type="number" id="nf1-num" min="0" max="10" step="0.1" value="2">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Gain 1</label>
+                    <span>dB</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="g1-slider" min="-20" max="40" step="0.1" value="15">
+                    <input type="number" id="g1-num" min="-20" max="40" step="0.1" value="15">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header">
+                    <label>NF 2</label>
+                    <span>dB</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="nf2-slider" min="0" max="10" step="0.1" value="3">
+                    <input type="number" id="nf2-num" min="0" max="10" step="0.1" value="3">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Gain 2</label>
+                    <span>dB</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="g2-slider" min="-20" max="40" step="0.1" value="10">
+                    <input type="number" id="g2-num" min="-20" max="40" step="0.1" value="10">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total NF (dB)</div>
+                    <div class="kpi-value" id="out-nf_tot">0.0</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total Gain (dB)</div>
+                    <div class="kpi-value" id="out-g_tot">0.0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Visualization</h3>
+            <div class="canvas-wrapper">
+                <canvas id="viz"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        F_total = F1 + (F2-1)/G1 + ...
+    </div>
+
+    <script>
+        const sync = (id) => {
+            const slider = document.getElementById(id + '-slider');
+            const num = document.getElementById(id + '-num');
+            if(slider && num) {
+                slider.addEventListener('input', () => { num.value = slider.value; update(); });
+                num.addEventListener('input', () => { slider.value = num.value; update(); });
+            }
+        };
+
+        sync('nf1'); sync('g1'); sync('nf2'); sync('g2');
+
+        const canvas = document.getElementById('viz');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            const wrapper = canvas.parentElement;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            update();
+        }
+        window.addEventListener('resize', resize);
+
+        
+        function update() {
+            const nf1 = parseFloat(document.getElementById('nf1-num').value);
+            const g1 = parseFloat(document.getElementById('g1-num').value);
+            const nf2 = parseFloat(document.getElementById('nf2-num').value);
+            const g2 = parseFloat(document.getElementById('g2-num').value);
+            
+            const f1_lin = Math.pow(10, nf1/10);
+            const g1_lin = Math.pow(10, g1/10);
+            const f2_lin = Math.pow(10, nf2/10);
+            
+            const ftot_lin = f1_lin + (f2_lin - 1) / g1_lin;
+            const nftot = 10 * Math.log10(ftot_lin);
+            const gtot = g1 + g2;
+            
+            document.getElementById('out-nf_tot').textContent = nftot.toFixed(2);
+            document.getElementById('out-g_tot').textContent = gtot.toFixed(2);
+            
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillText("Cascade blocks...", 50, 50);
+        }
+
+        setTimeout(resize, 100);
+    </script>
+</body>
+</html>

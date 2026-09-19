@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SFDR Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+        .control-input {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-cyan);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+        }
+        .kpi-value {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--accent-emerald);
+            font-family: monospace;
+        }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>SFDR Calculator</h1>
+        <p>Spurious-Free Dynamic Range Calculator</p>
+    </div>
+
+    <div class="description">
+        <p>SFDR is the ratio of the fundamental signal power to the power of the strongest spurious signal in the output. It is limited by thermal noise at the low end and intermodulation distortion (IP3) at the high end.</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="control-group">
+                <div class="control-header">
+                    <span>IIP3 [dBm]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="iip3-slider" min="-10" max="40" step="1" value="15">
+                    <input type="number" id="iip3-input" min="-10" max="40" step="1" value="15">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Noise Figure (NF) [dB]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="nf-slider" min="0" max="20" step="0.5" value="5">
+                    <input type="number" id="nf-input" min="0" max="20" step="0.5" value="5">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Bandwidth [MHz]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="bw-slider" min="0.1" max="100" step="0.1" value="1">
+                    <input type="number" id="bw-input" min="0.1" max="100" step="0.1" value="1">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">SFDR</div>
+                    <div class="kpi-value" id="kpi-sfdr">--- dB</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Noise Floor (MDS)</div>
+                    <div class="kpi-value" id="kpi-mds">--- dBm</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Max Input</div>
+                    <div class="kpi-value" id="kpi-maxin">--- dBm</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="canvas-wrapper">
+                <canvas id="viz-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        P<sub>noise</sub> = -174 + 10log<sub>10</sub>(BW) + NF<br>
+        SFDR = (2/3) × (IIP3 - P<sub>noise</sub>)
+    </div>
+
+    <script>
+        const iip3Slider = document.getElementById('iip3-slider');
+        const iip3Input = document.getElementById('iip3-input');
+        const nfSlider = document.getElementById('nf-slider');
+        const nfInput = document.getElementById('nf-input');
+        const bwSlider = document.getElementById('bw-slider');
+        const bwInput = document.getElementById('bw-input');
+        
+        const kpiSfdr = document.getElementById('kpi-sfdr');
+        const kpiMds = document.getElementById('kpi-mds');
+        const kpiMaxin = document.getElementById('kpi-maxin');
+        
+        const canvas = document.getElementById('viz-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function sync(source, target) {
+            target.value = source.value;
+            update();
+        }
+
+        [ [iip3Slider, iip3Input], [nfSlider, nfInput], [bwSlider, bwInput] ].forEach(([slider, input]) => {
+            slider.oninput = () => sync(slider, input);
+            input.oninput = () => sync(input, slider);
+        });
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function update() {
+            const iip3 = parseFloat(iip3Input.value);
+            const nf = parseFloat(nfInput.value);
+            const bw = parseFloat(bwInput.value) * 1e6; // Hz
+            
+            const mds = -174 + 10*Math.log10(bw) + nf;
+            const sfdr = (2/3) * (iip3 - mds);
+            const maxIn = mds + sfdr;
+            
+            kpiSfdr.textContent = sfdr.toFixed(1) + ' dB';
+            kpiMds.textContent = mds.toFixed(1) + ' dBm';
+            kpiMaxin.textContent = maxIn.toFixed(1) + ' dBm';
+            
+            draw(iip3, mds, maxIn, sfdr);
+        }
+
+        function draw(iip3, mds, maxIn, sfdr) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const padX = 50;
+            const padY = 40;
+            const pw = w - 2*padX;
+            const ph = h - 2*padY;
+
+            // Coordinate mapping
+            const minX = -120;
+            const maxX = 50;
+            const minY = -120;
+            const maxY = 50;
+
+            const getX = (val) => padX + ((val - minX) / (maxX - minX)) * pw;
+            const getY = (val) => h - padY - ((val - minY) / (maxY - minY)) * ph;
+
+            // Grid & Axes
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padX, getY(0)); ctx.lineTo(w - padX, getY(0)); // Y=0 line
+            ctx.moveTo(getX(0), padY); ctx.lineTo(getX(0), h - padY); // X=0 line
+            ctx.stroke();
+
+            // Fundamental tone (Slope = 1)
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(getX(minX), getY(minX));
+            ctx.lineTo(getX(iip3), getY(iip3));
+            ctx.stroke();
+
+            // IM3 tone (Slope = 3)
+            // Passes through (IIP3, IIP3)
+            ctx.strokeStyle = '#f43f5e';
+            ctx.beginPath();
+            // y - iip3 = 3 * (x - iip3) => y = 3x - 2*iip3
+            const im3y1 = 3 * minX - 2 * iip3;
+            ctx.moveTo(getX(minX), getY(im3y1));
+            ctx.lineTo(getX(iip3), getY(iip3));
+            ctx.stroke();
+
+            // MDS (Noise Floor)
+            ctx.strokeStyle = '#f59e0b';
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(padX, getY(mds)); ctx.lineTo(w - padX, getY(mds));
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Intercept Point
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.arc(getX(iip3), getY(iip3), 4, 0, 2*Math.PI); ctx.fill();
+            ctx.fillText('IP3', getX(iip3) + 10, getY(iip3));
+
+            // SFDR Region highlighting
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+            ctx.fillRect(getX(mds), getY(mds), getX(maxIn) - getX(mds), getY(maxIn) - getY(mds));
+
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText('Input Power (dBm)', w/2, h - 10);
+            
+            ctx.save();
+            ctx.translate(15, h/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText('Output Power (dBm)', 0, 0);
+            ctx.restore();
+            
+            ctx.fillStyle = '#f59e0b';
+            ctx.textAlign = 'left';
+            ctx.fillText(`MDS = ${mds.toFixed(1)} dBm`, padX + 5, getY(mds) - 5);
+        }
+
+        setTimeout(() => {
+            resizeCanvas();
+            update();
+        }, 100);
+    </script>
+</body>
+</html>

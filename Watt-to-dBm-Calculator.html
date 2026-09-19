@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Watt to dBm Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 2rem;
+    line-height: 1.5;
+}
+header { margin-bottom: 2rem; }
+h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+.desc-box {
+    border-left: 4px solid var(--accent-blue);
+    background-color: var(--card-bg);
+    padding: 1rem;
+    margin-bottom: 2rem;
+    color: var(--text-muted);
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.input-row { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace;}
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 6px; text-align: center; }
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 6px; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 8px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Watt to dBm Calculator</h1>
+    <div class="desc-box">
+        Converts absolute RF power (Watts) into decibels relative to one milliwatt (dBm). 
+        Since dBm is logarithmic, it is ideal for representing extremely large ranges of power common in RF engineering.
+    </div>
+</header>
+
+<div class="grid">
+    <div class="card">
+        <h3>Power Input</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Power (Log scale slider, input in Watts)</label>
+            </div>
+            <div class="input-row">
+                <!-- Slider maps -3 (0.001) to 3 (1000) -->
+                <input type="range" id="wSlider" min="-3" max="3" step="0.01" value="0">
+                <input type="number" id="wInput" min="0.000001" max="100000" step="any" value="1">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Power (dBm)</div>
+                <div class="kpi-value" id="kpiDbm">30.00</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Power (dBW)</div>
+                <div class="kpi-value" id="kpiDbw">0.00</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Log-Scale Power Curve</h3>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-box">
+    P<sub>(dBm)</sub> = 10 &times; log<sub>10</sub>(P<sub>(W)</sub> &times; 1000)<br>
+    P<sub>(dBW)</sub> = P<sub>(dBm)</sub> - 30
+</div>
+
+<script>
+    const wSlider = document.getElementById('wSlider');
+    const wInput = document.getElementById('wInput');
+    const kpiDbm = document.getElementById('kpiDbm');
+    const kpiDbw = document.getElementById('kpiDbw');
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        update();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function sync(e) {
+        if(e.target === wSlider) {
+            let logVal = parseFloat(wSlider.value);
+            wInput.value = Math.pow(10, logVal).toFixed(4).replace(/\.?0+$/, '');
+        }
+        if(e.target === wInput) {
+            let val = parseFloat(wInput.value);
+            if(val > 0) {
+                wSlider.value = Math.log10(val);
+            }
+        }
+        update();
+    }
+
+    wSlider.addEventListener('input', sync);
+    wInput.addEventListener('input', sync);
+
+    function update() {
+        let W = parseFloat(wInput.value);
+        if(isNaN(W) || W <= 0) W = 1;
+        
+        let dbm = 10 * Math.log10(W * 1000);
+        let dbw = dbm - 30;
+
+        kpiDbm.textContent = dbm.toFixed(2);
+        kpiDbw.textContent = dbw.toFixed(2);
+
+        drawCanvas(W, dbm);
+    }
+
+    function drawCanvas(W, currentDbm) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const margin = 40;
+        const graphW = w - margin * 2;
+        const graphH = h - margin * 2;
+
+        // Draw axes
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        
+        ctx.beginPath();
+        ctx.moveTo(margin, margin);
+        ctx.lineTo(margin, h - margin);
+        ctx.lineTo(w - margin, h - margin);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px system-ui';
+        ctx.textAlign = 'right';
+        ctx.fillText('dBm', margin - 10, margin + 10);
+        ctx.textAlign = 'center';
+        ctx.fillText('Watts (log scale)', w / 2, h - 10);
+
+        // Draw curve
+        ctx.beginPath();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+
+        let startLogW = -3; // 0.001W
+        let endLogW = 3;    // 1000W
+        
+        for(let i=0; i<=graphW; i++) {
+            let px = margin + i;
+            let logW = startLogW + (i / graphW) * (endLogW - startLogW);
+            let pW = Math.pow(10, logW);
+            let pDbm = 10 * Math.log10(pW * 1000);
+            
+            // Map dBm (-30 to 60) to Y
+            let py = h - margin - ((pDbm + 30) / 90) * graphH;
+            
+            if(i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Draw point
+        if(W >= 0.001 && W <= 1000) {
+            let pointLogW = Math.log10(W);
+            let px = margin + ((pointLogW - startLogW) / (endLogW - startLogW)) * graphW;
+            let py = h - margin - ((currentDbm + 30) / 90) * graphH;
+            
+            ctx.beginPath();
+            ctx.arc(px, py, 6, 0, Math.PI*2);
+            ctx.fillStyle = '#22d3ee';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'left';
+            ctx.fillText(currentDbm.toFixed(1) + ' dBm', px + 10, py - 10);
+        }
+    }
+
+    // Init
+    resizeCanvas();
+</script>
+</body>
+</html>

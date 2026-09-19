@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Channel Capacity Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background-color: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        @media (max-width: 768px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex-grow: 1;
+            accent-color: var(--accent-blue);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        .formula-section {
+            margin-top: 2rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.25rem;
+        }
+        canvas { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Channel Capacity Calculator</h1>
+        <p>Shannon-Hartley Theorem</p>
+    </div>
+    
+    <div class="description">
+        Theoretical maximum data rate of a noisy channel.
+    </div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h3>Parameters</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Bandwidth</label>
+                    <span>MHz</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="bw-slider" min="1" max="100" step="1" value="20">
+                    <input type="number" id="bw-num" min="1" max="100" step="1" value="20">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header">
+                    <label>SNR</label>
+                    <span>dB</span>
+                </div>
+                <div class="input-group">
+                    <input type="range" id="snr-slider" min="0" max="60" step="0.1" value="15">
+                    <input type="number" id="snr-num" min="0" max="60" step="0.1" value="15">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                
+                <div class="kpi-cell">
+                    <div class="kpi-label">Capacity (Mbps)</div>
+                    <div class="kpi-value" id="out-cap">0.0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Visualization</h3>
+            <div class="canvas-wrapper">
+                <canvas id="viz"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        C = BW * log2(1 + S/N)
+    </div>
+
+    <script>
+        const sync = (id) => {
+            const slider = document.getElementById(id + '-slider');
+            const num = document.getElementById(id + '-num');
+            if(slider && num) {
+                slider.addEventListener('input', () => { num.value = slider.value; update(); });
+                num.addEventListener('input', () => { slider.value = num.value; update(); });
+            }
+        };
+
+        sync('bw'); sync('snr');
+
+        const canvas = document.getElementById('viz');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            const wrapper = canvas.parentElement;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            update();
+        }
+        window.addEventListener('resize', resize);
+
+        
+        function update() {
+            const bw = parseFloat(document.getElementById('bw-num').value) * 1e6;
+            const snr_db = parseFloat(document.getElementById('snr-num').value);
+            const snr_lin = Math.pow(10, snr_db/10);
+            
+            const cap = bw * Math.log2(1 + snr_lin);
+            const cap_mbps = cap / 1e6;
+            
+            document.getElementById('out-cap').textContent = cap_mbps.toFixed(2);
+            
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(10, canvas.height - cap_mbps*2, 50, cap_mbps*2);
+        }
+
+        setTimeout(resize, 100);
+    </script>
+</body>
+</html>

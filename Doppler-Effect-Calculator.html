@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doppler Effect Calculator (Radar)</title>
+<style>
+:root {
+  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
+  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
+}
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+.header { margin-bottom: 20px; }
+.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
+.input-row { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
+input[type="number"] { width: 80px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
+.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-family: monospace; color: var(--accent-cyan); font-size: 1.25em; font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Doppler Effect Calculator</h1>
+</div>
+<div class="description-box">
+  Calculates the Doppler shift of a radar signal reflected from a moving target. The frequency shift depends on the target's radial velocity and the radar's carrier frequency.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Target Velocity (v)</span><span id="v-val">100 m/s</span></div>
+      <div class="input-row">
+        <input type="range" id="v-slide" min="0" max="1000" step="1" value="100">
+        <input type="number" id="v-num" min="0" max="1000" step="1" value="100">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Carrier Frequency (f₀)</span><span id="f-val">10 GHz</span></div>
+      <div class="input-row">
+        <input type="range" id="f-slide" min="1" max="100" step="0.1" value="10">
+        <input type="number" id="f-num" min="1" max="100" step="0.1" value="10">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Doppler Shift (fd)</div><div class="kpi-value" id="kpi-fd">6666.67 Hz</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Speed (km/h)</div><div class="kpi-value" id="kpi-kmh">360.00</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Speed (mph)</div><div class="kpi-value" id="kpi-mph">223.69</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Speed (knots)</div><div class="kpi-value" id="kpi-knots">194.38</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Frequency Spectrum</h3>
+    <div class="canvas-wrapper">
+      <canvas id="plot"></canvas>
+    </div>
+  </div>
+</div>
+<div class="formula-section">
+  <div class="formula">f_d = \frac{2 \cdot v \cdot f_0}{c}</div>
+  <p style="color: var(--text-muted); font-size: 0.9em;">Where c ≈ 3 × 10⁸ m/s</p>
+</div>
+<script>
+const c = 299792458;
+const vSlide = document.getElementById('v-slide'), vNum = document.getElementById('v-num'), vVal = document.getElementById('v-val');
+const fSlide = document.getElementById('f-slide'), fNum = document.getElementById('f-num'), fVal = document.getElementById('f-val');
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+
+function sync(src, dest, display, unit) {
+  dest.value = src.value;
+  display.innerText = `${src.value} ${unit}`;
+  update();
+}
+
+vSlide.oninput = () => sync(vSlide, vNum, vVal, 'm/s');
+vNum.oninput = () => sync(vNum, vSlide, vVal, 'm/s');
+fSlide.oninput = () => sync(fSlide, fNum, fVal, 'GHz');
+fNum.oninput = () => sync(fNum, fSlide, fVal, 'GHz');
+
+function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+window.onresize = resize;
+
+function update() {
+  const v = parseFloat(vNum.value);
+  const f0 = parseFloat(fNum.value) * 1e9;
+  
+  const fd = (2 * v * f0) / c;
+  
+  document.getElementById('kpi-fd').innerText = fd >= 1000 ? (fd/1000).toFixed(2) + ' kHz' : fd.toFixed(2) + ' Hz';
+  document.getElementById('kpi-kmh').innerText = (v * 3.6).toFixed(2);
+  document.getElementById('kpi-mph').innerText = (v * 2.23694).toFixed(2);
+  document.getElementById('kpi-knots').innerText = (v * 1.94384).toFixed(2);
+  
+  draw(fd, f0);
+}
+
+function draw(fd, f0) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width, h = canvas.height;
+  
+  // Grid
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(10, h-30); ctx.lineTo(w-10, h-30); ctx.stroke();
+  
+  const f0_x = w/2;
+  const max_fd = (2 * 1000 * 100e9) / c; // max possible
+  const offset = (fd / max_fd) * (w/2 - 40);
+  const fd_x = f0_x + offset;
+  
+  // Carrier
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(f0_x, h-30); ctx.lineTo(f0_x, 50); ctx.stroke();
+  ctx.fillStyle = '#22d3ee'; ctx.textAlign = 'center'; ctx.fillText('f₀', f0_x, 40);
+  
+  // Return
+  if(vNum.value > 0) {
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(fd_x, h-30); ctx.lineTo(fd_x, 80); ctx.stroke();
+    ctx.fillStyle = '#f59e0b'; ctx.fillText('f₀ + fd', fd_x, 70);
+  }
+}
+resize();
+</script>
+</body>
+</html>

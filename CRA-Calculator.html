@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Co-channel Rejection Attenuation Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+}
+
+.header {
+  margin-bottom: 20px;
+}
+
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: rgba(56, 189, 248, 0.1);
+  padding: 15px;
+  margin-bottom: 20px;
+  border-radius: 0 4px 4px 0;
+}
+
+.grid-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .grid-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.control-group {
+  margin-bottom: 20px;
+}
+
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.control-input {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+
+input[type="number"] {
+  width: 80px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  padding: 15px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.kpi-label {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  margin-bottom: 5px;
+}
+
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.5em;
+  color: var(--accent-cyan);
+}
+
+.pass {
+  color: var(--accent-emerald);
+}
+
+.fail {
+  color: var(--accent-rose);
+}
+
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  position: relative;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.formula-section {
+  margin-top: 20px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  padding: 20px;
+  border-radius: 8px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Co-channel Rejection Attenuation Calculator</h1>
+</div>
+
+<div class="description-box">
+  CRA measures a receiver's ability to reject co-channel interference. It evaluates the ratio of wanted signal power to interfering signal power (C/I ratio) required to maintain a specific performance level.
+</div>
+
+<div class="grid-split">
+  <div class="card controls-card">
+    <h3>Parameters</h3>
+    
+    <div class="control-group">
+      <div class="control-header">
+        <span>Wanted Signal Power (C) [dBm]</span>
+      </div>
+      <div class="control-input">
+        <input type="range" id="c-slider" min="-120" max="0" step="1" value="-70" oninput="sync('c', this.value)">
+        <input type="number" id="c-num" min="-120" max="0" step="1" value="-70" oninput="sync('c', this.value)">
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Interferer Power (I) [dBm]</span>
+      </div>
+      <div class="control-input">
+        <input type="range" id="i-slider" min="-120" max="0" step="1" value="-90" oninput="sync('i', this.value)">
+        <input type="number" id="i-num" min="-120" max="0" step="1" value="-90" oninput="sync('i', this.value)">
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Required C/I Ratio [dB]</span>
+      </div>
+      <div class="control-input">
+        <input type="range" id="req-ci-slider" min="0" max="40" step="1" value="15" oninput="sync('req-ci', this.value)">
+        <input type="number" id="req-ci-num" min="0" max="40" step="1" value="15" oninput="sync('req-ci', this.value)">
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Current C/I Ratio</div>
+        <div class="kpi-value" id="kpi-ci">20.0 dB</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Status</div>
+        <div class="kpi-value pass" id="kpi-status">PASS</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card viz-card">
+    <h3>Spectral Overlap Diagram</h3>
+    <div class="canvas-wrapper">
+      <canvas id="vizCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  <h3>Key Formula</h3>
+  <p><code>C/I Ratio (dB) = Wanted Signal (dBm) - Interferer (dBm)</code></p>
+  <p><code>Pass if: C/I Ratio &ge; Required C/I Ratio</code></p>
+</div>
+
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  calculate();
+}
+
+function calculate() {
+  const c = parseFloat(document.getElementById('c-num').value);
+  const i = parseFloat(document.getElementById('i-num').value);
+  const reqCi = parseFloat(document.getElementById('req-ci-num').value);
+  
+  const currentCi = c - i;
+  
+  document.getElementById('kpi-ci').textContent = currentCi.toFixed(1) + ' dB';
+  
+  const statusEl = document.getElementById('kpi-status');
+  if (currentCi >= reqCi) {
+    statusEl.textContent = 'PASS';
+    statusEl.className = 'kpi-value pass';
+  } else {
+    statusEl.textContent = 'FAIL';
+    statusEl.className = 'kpi-value fail';
+  }
+  
+  drawCanvas(c, i, reqCi);
+}
+
+function drawCanvas(c, i, reqCi) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  
+  // Handle high DPI
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  
+  const w = rect.width;
+  const h = rect.height;
+  
+  ctx.clearRect(0, 0, w, h);
+  
+  // Draw grid
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let y=0; y<=h; y+=h/5) { ctx.moveTo(0,y); ctx.lineTo(w,y); }
+  ctx.stroke();
+  
+  // Axes
+  ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.moveTo(40, 10); ctx.lineTo(40, h-30); ctx.lineTo(w-10, h-30);
+  ctx.stroke();
+  
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('Freq', w/2, h-10);
+  ctx.save();
+  ctx.translate(15, h/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('Power (dBm)', -30, 0);
+  ctx.restore();
+  
+  // Scale mapping (-120 to 0 dBm)
+  const mapY = (val) => h - 30 - ((val + 120) / 120) * (h - 40);
+  
+  // Draw Wanted Signal (Cyan)
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.4)';
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(w/2 - 50, mapY(-120));
+  ctx.lineTo(w/2 - 40, mapY(c));
+  ctx.lineTo(w/2 + 40, mapY(c));
+  ctx.lineTo(w/2 + 50, mapY(-120));
+  ctx.fill();
+  ctx.stroke();
+  
+  // Draw Interferer (Rose)
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.4)';
+  ctx.strokeStyle = '#f43f5e';
+  ctx.beginPath();
+  ctx.moveTo(w/2 - 50, mapY(-120));
+  ctx.lineTo(w/2 - 40, mapY(i));
+  ctx.lineTo(w/2 + 40, mapY(i));
+  ctx.lineTo(w/2 + 50, mapY(-120));
+  ctx.fill();
+  ctx.stroke();
+  
+  // Draw Required Margin
+  const currentCi = c - i;
+  if(c > -120 && i > -120) {
+    ctx.strokeStyle = '#f59e0b';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(w/2 + 45, mapY(i));
+    ctx.lineTo(w/2 + 45, mapY(c));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText('Margin: ' + currentCi.toFixed(1) + ' dB', w/2 + 50, mapY((c+i)/2));
+  }
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

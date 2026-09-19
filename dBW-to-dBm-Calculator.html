@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dBW to dBm Calculator</title>
+    <style>
+        :root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header h1 { color: var(--accent-blue); margin-top:0;}
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-input-group { display: flex; gap: 1rem; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
+        .canvas-wrapper { width: 100%; height: 300px; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>dBW to dBm Calculator</h1>
+        <p>Convert dBW to dBm easily.</p>
+    </div>
+    <div class="description-box">
+        dBW is referenced to 1 Watt. dBm is referenced to 1 milliwatt (0.001 Watts). Hence, to go from dBW to dBm, add 30.
+    </div>
+    <div class="grid-split">
+        <div class="card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header"><label>Power (dBW)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="dbw-slider" min="-30" max="40" step="1" value="0">
+                    <input type="number" id="dbw-input" min="-30" max="40" step="1" value="0">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">dBm</div>
+                    <div class="kpi-value" id="out-dbm">30.00</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Watts</div>
+                    <div class="kpi-value" id="out-w">1.000</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">mW</div>
+                    <div class="kpi-value" id="out-mw">1000.0</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Power Scale</h3>
+            <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-section">dBm = dBW + 30</div>
+    <script>
+        const s = document.getElementById('dbw-slider'), i = document.getElementById('dbw-input');
+        const oDbm = document.getElementById('out-dbm'), oW = document.getElementById('out-w'), oMw = document.getElementById('out-mw');
+        const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
+        function sync(src, tgt) { tgt.value = src.value; update(); }
+        s.addEventListener('input', () => sync(s, i)); i.addEventListener('input', () => sync(i, s));
+        function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+        window.addEventListener('resize', resize);
+        function update() {
+            const dbw = parseFloat(i.value);
+            const dbm = dbw + 30;
+            const w = Math.pow(10, dbw / 10);
+            oDbm.textContent = dbm.toFixed(2);
+            oW.textContent = w < 0.01 ? w.toExponential(2) : w.toFixed(3);
+            oMw.textContent = (w * 1000).toFixed(2);
+            draw(dbw, dbm, w);
+        }
+        function draw(dbw, dbm, w) {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            const w_canv = canvas.width, h_canv = canvas.height;
+            ctx.fillStyle = '#334155'; ctx.fillRect(20, h_canv/2 - 10, w_canv - 40, 20);
+            const normalized = (dbw + 30) / 70; // -30 to 40
+            const fillWidth = Math.max(0, Math.min(1, normalized)) * (w_canv - 40);
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(20, h_canv/2 - 10, fillWidth, 20);
+            
+            ctx.fillStyle = '#f8fafc'; ctx.font = '16px monospace'; ctx.textAlign='center';
+            ctx.fillText(dbm.toFixed(1) + ' dBm', 20 + fillWidth, h_canv/2 - 20);
+        }
+        resize();
+    </script>
+</body>
+</html>

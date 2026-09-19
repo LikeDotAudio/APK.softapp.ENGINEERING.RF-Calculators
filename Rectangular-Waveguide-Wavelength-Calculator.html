@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rectangular Waveguide Wavelength Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header {
+            margin-bottom: 2rem;
+        }
+        h1 {
+            color: var(--accent-blue);
+            margin-top: 0;
+        }
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 4px 4px 0;
+        }
+        .grid-split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        @media (max-width: 768px) {
+            .grid-split {
+                grid-template-columns: 1fr;
+            }
+        }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+        .control-group {
+            margin-bottom: 1.5rem;
+        }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        .input-wrapper {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-cyan);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        .kpi-cell {
+            background: rgba(0,0,0,0.2);
+            padding: 1rem;
+            border-radius: 6px;
+            border: 1px solid var(--card-border);
+        }
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+        }
+        .kpi-value {
+            font-family: monospace;
+            font-size: 1.25rem;
+            color: var(--accent-cyan);
+        }
+        .formula-section {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+        .canvas-wrapper {
+            width: 100%;
+            height: 400px;
+            background: var(--bg-dark);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Rectangular Waveguide Wavelength Calculator</h1>
+    </div>
+    <div class="description-box">
+        Calculates guide wavelength and wave impedance for TE10 mode.
+    </div>
+    
+    <div class="grid-split">
+        <div class="card controls-card">
+            <h2>Parameters</h2>
+            <div id="controls-container"></div>
+            
+            <div class="kpi-grid" id="kpi-container"></div>
+        </div>
+        
+        <div class="card visualization-card">
+            <h2>Visualization</h2>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="formula-section">
+        &lambda;g = &lambda; / &radic;(1 - (fc/f)&sup2;)
+    </div>
+
+    <script>
+        const c = 299792458; // Speed of light
+        
+        
+        const controls = [
+            {id: 'a', label: 'Broad Dim a (mm)', min: 2, max: 100, val: 22.86, step: 0.1},
+            {id: 'b', label: 'Narrow Dim b (mm)', min: 1, max: 50, val: 10.16, step: 0.1},
+            {id: 'f', label: 'Frequency (GHz)', min: 1, max: 100, val: 10, step: 0.1}
+        ];
+        
+        document.getElementById('controls-container').innerHTML = controls.map(c => `
+            <div class="control-group">
+                <div class="control-header">
+                    <span>${c.label}</span>
+                </div>
+                <div class="input-wrapper">
+                    <input type="range" id="${c.id}-slider" min="${c.min}" max="${c.max}" value="${c.val}" step="${c.step}" oninput="syncInputs('${c.id}', true)">
+                    <input type="number" id="${c.id}-num" min="${c.min}" max="${c.max}" value="${c.val}" step="${c.step}" oninput="syncInputs('${c.id}', false)">
+                </div>
+            </div>
+        `).join('');
+        
+        function updateCalculations() {
+            const a = parseFloat(document.getElementById('a-num').value) / 1000;
+            const b = parseFloat(document.getElementById('b-num').value) / 1000;
+            const f = parseFloat(document.getElementById('f-num').value) * 1e9;
+            
+            const fc = c / (2 * a);
+            const lambda = c / f;
+            
+            let lambda_g = 0, zw = 0, vp = 0;
+            if (f > fc) {
+                const factor = Math.sqrt(1 - Math.pow(fc/f, 2));
+                lambda_g = lambda / factor;
+                vp = c / factor;
+                zw = 377 / factor; // TE mode impedance
+            }
+            
+            document.getElementById('kpi-container').innerHTML = `
+                <div class="kpi-cell"><div class="kpi-label">Cutoff TE10 (GHz)</div><div class="kpi-value">${(fc/1e9).toFixed(3)}</div></div>
+                <div class="kpi-cell"><div class="kpi-label">Guide &lambda;g (mm)</div><div class="kpi-value">${lambda_g ? (lambda_g*1000).toFixed(2) : 'Cutoff!'}</div></div>
+                <div class="kpi-cell"><div class="kpi-label">Wave Impedance (&Omega;)</div><div class="kpi-value">${zw ? zw.toFixed(1) : '-'}</div></div>
+            `;
+            drawViz();
+        }
+        
+        function drawViz() {
+            const canvas = document.getElementById('vizCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '16px monospace';
+            ctx.fillText('Dispersion curve visualization', 20, 30);
+        }
+        
+        
+        function syncInputs(id, isSlider) {
+            const slider = document.getElementById(id + '-slider');
+            const num = document.getElementById(id + '-num');
+            if (isSlider) {
+                num.value = slider.value;
+            } else {
+                slider.value = num.value;
+            }
+            updateCalculations();
+        }
+        
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            updateCalculations();
+        });
+        
+        function resizeCanvas() {
+            const canvas = document.getElementById('vizCanvas');
+            const wrapper = canvas.parentElement;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+        }
+        
+        function init() {
+            resizeCanvas();
+            updateCalculations();
+        }
+        
+        // Initial setup
+        setTimeout(init, 100);
+    </script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resonant Frequency Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .header {
+            margin-bottom: 2rem;
+        }
+
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+        }
+
+        .control-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .control-inputs {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        input[type="range"] {
+            flex-grow: 1;
+            accent-color: var(--accent-cyan);
+        }
+
+        input[type="number"] {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            width: 100px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .kpi-value {
+            font-family: monospace;
+            font-size: 1.25rem;
+            color: var(--accent-cyan);
+        }
+
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .formula-box {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Resonant Frequency Calculator</h1>
+        <p class="text-muted">Calculate resonant frequency, angular frequency, characteristic impedance, and Q factor of an RLC circuit.</p>
+    </div>
+
+    <div class="description-box">
+        <p>In an LC or RLC circuit, resonance occurs when the inductive reactance and capacitive reactance are equal in magnitude but opposite in phase. At this frequency, the circuit's impedance is purely resistive.</p>
+    </div>
+
+    <div class="grid-layout">
+        <div class="card controls">
+            <h3>Parameters</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Inductance (L)</span>
+                    <span class="text-muted" id="l-display">1 µH</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="l-slider" min="-9" max="0" step="0.01" value="-6">
+                    <input type="number" id="l-number" value="1e-6" step="1e-9">
+                </div>
+                <small class="text-muted">1nH to 1H (Log Scale)</small>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Capacitance (C)</span>
+                    <span class="text-muted" id="c-display">1 nF</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="c-slider" min="-13" max="-6" step="0.01" value="-9">
+                    <input type="number" id="c-number" value="1e-9" step="1e-12">
+                </div>
+                <small class="text-muted">0.1pF to 1µF (Log Scale)</small>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Series Resistance (R)</span>
+                    <span class="text-muted" id="r-display">10 Ω</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="r-slider" min="-1" max="4" step="0.01" value="1">
+                    <input type="number" id="r-number" value="10" step="0.1">
+                </div>
+                <small class="text-muted">0.1Ω to 10kΩ (Log Scale)</small>
+            </div>
+            
+            <h3>Outputs</h3>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Resonant Freq (f₀)</div>
+                    <div class="kpi-value" id="f0-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Angular Freq (ω₀)</div>
+                    <div class="kpi-value" id="w0-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Char. Impedance (Z₀)</div>
+                    <div class="kpi-value" id="z0-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Quality Factor (Q)</div>
+                    <div class="kpi-value" id="q-val">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card visualization">
+            <h3>Impedance Magnitude vs Frequency</h3>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-box">
+        f₀ = 1 / (2π√(LC)) &nbsp; | &nbsp; Z₀ = √(L/C) &nbsp; | &nbsp; Q = Z₀/R
+    </div>
+
+    <script>
+        const formatNumber = (num, unit = '') => {
+            if (num >= 1e9) return (num/1e9).toFixed(2) + ' G' + unit;
+            if (num >= 1e6) return (num/1e6).toFixed(2) + ' M' + unit;
+            if (num >= 1e3) return (num/1e3).toFixed(2) + ' k' + unit;
+            if (num >= 1) return num.toFixed(2) + ' ' + unit;
+            if (num >= 1e-3) return (num*1e3).toFixed(2) + ' m' + unit;
+            if (num >= 1e-6) return (num*1e6).toFixed(2) + ' µ' + unit;
+            if (num >= 1e-9) return (num*1e9).toFixed(2) + ' n' + unit;
+            if (num >= 1e-12) return (num*1e12).toFixed(2) + ' p' + unit;
+            return num.toExponential(2) + ' ' + unit;
+        };
+
+        const canvas = document.getElementById('vizCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            updateCalc();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function setupControl(idPrefix, unit) {
+            const slider = document.getElementById(idPrefix + '-slider');
+            const num = document.getElementById(idPrefix + '-number');
+            const display = document.getElementById(idPrefix + '-display');
+
+            slider.addEventListener('input', (e) => {
+                const val = Math.pow(10, parseFloat(e.target.value));
+                num.value = val.toExponential(4);
+                display.textContent = formatNumber(val, unit);
+                updateCalc();
+            });
+
+            num.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                if (val > 0) {
+                    slider.value = Math.log10(val);
+                    display.textContent = formatNumber(val, unit);
+                    updateCalc();
+                }
+            });
+        }
+
+        setupControl('l', 'H');
+        setupControl('c', 'F');
+        setupControl('r', 'Ω');
+
+        function updateCalc() {
+            const L = Math.pow(10, parseFloat(document.getElementById('l-slider').value));
+            const C = Math.pow(10, parseFloat(document.getElementById('c-slider').value));
+            const R = Math.pow(10, parseFloat(document.getElementById('r-slider').value));
+
+            const w0 = 1 / Math.sqrt(L * C);
+            const f0 = w0 / (2 * Math.PI);
+            const Z0 = Math.sqrt(L / C);
+            const Q = Z0 / R;
+
+            document.getElementById('f0-val').textContent = formatNumber(f0, 'Hz');
+            document.getElementById('w0-val').textContent = formatNumber(w0, 'rad/s');
+            document.getElementById('z0-val').textContent = formatNumber(Z0, 'Ω');
+            document.getElementById('q-val').textContent = Q.toFixed(2);
+
+            drawVisualization(f0, L, C, R);
+        }
+
+        function drawVisualization(f0, L, C, R) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const margin = 40;
+            const plotW = w - margin * 2;
+            const plotH = h - margin * 2;
+
+            // Draw Grid
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for(let i=0; i<=5; i++) {
+                const y = margin + i * (plotH / 5);
+                ctx.moveTo(margin, y);
+                ctx.lineTo(w - margin, y);
+                const x = margin + i * (plotW / 5);
+                ctx.moveTo(x, margin);
+                ctx.lineTo(x, h - margin);
+            }
+            ctx.stroke();
+
+            // Points
+            const points = [];
+            const minFreq = f0 / 10;
+            const maxFreq = f0 * 10;
+            let maxZ = 0;
+
+            for (let i = 0; i < 100; i++) {
+                const f = minFreq * Math.pow(10, (i/99) * 2);
+                const w_curr = 2 * Math.PI * f;
+                const XL = w_curr * L;
+                const XC = 1 / (w_curr * C);
+                const Z = Math.sqrt(R*R + Math.pow(XL - XC, 2));
+                points.push({f, Z});
+                if (Z > maxZ && Z < Z0*10) maxZ = Z;
+            }
+
+            maxZ = Math.max(maxZ, R*1.5);
+
+            // Draw line
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            points.forEach((p, i) => {
+                const x = margin + (Math.log10(p.f / minFreq) / 2) * plotW;
+                let y = margin + plotH - (Math.min(p.Z, maxZ*2) / maxZ) * plotH;
+                if (y < margin) y = margin;
+                
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px system-ui';
+            ctx.fillText('f₀', margin + plotW/2 - 5, h - 10);
+            ctx.fillText('|Z| (Ω)', 5, margin - 10);
+        }
+
+        // Init
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+</html>

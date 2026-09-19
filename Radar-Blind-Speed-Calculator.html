@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar Blind Speed Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
+  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
+}
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+.header { margin-bottom: 20px; }
+.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
+.input-row { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
+input[type="number"] { width: 90px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
+.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
+.kpi-value { font-family: monospace; color: var(--accent-rose); font-size: 1.25em; font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); margin: 5px 0;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Radar Blind Speed Calculator</h1>
+</div>
+<div class="description-box">
+  Calculates speeds at which a moving target becomes invisible to an MTI radar due to the Doppler shift matching a multiple of the PRF.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>PRF (Hz)</span><span id="prf-val">1000 Hz</span></div>
+      <div class="input-row">
+        <input type="range" id="prf-slide" min="100" max="10000" step="10" value="1000">
+        <input type="number" id="prf-num" min="100" max="10000" step="10" value="1000">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency (GHz)</span><span id="f-val">3 GHz</span></div>
+      <div class="input-row">
+        <input type="range" id="f-slide" min="1" max="40" step="0.1" value="3">
+        <input type="number" id="f-num" min="1" max="40" step="0.1" value="3">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Order (n)</span><span id="n-val">1</span></div>
+      <div class="input-row">
+        <input type="range" id="n-slide" min="1" max="5" step="1" value="1">
+        <input type="number" id="n-num" min="1" max="5" step="1" value="1">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Blind Speed V_n (m/s)</div><div class="kpi-value" id="kpi-vms">50.00</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Blind Speed V_n (knots)</div><div class="kpi-value" id="kpi-vkn">97.19</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Blind Speed V_n (km/h)</div><div class="kpi-value" id="kpi-vkmh">180.00</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>First 5 Blind Speeds</h3>
+    <div class="canvas-wrapper">
+      <canvas id="plot"></canvas>
+    </div>
+  </div>
+</div>
+<div class="formula-section">
+  <div class="formula">V_{blind} = \frac{n \cdot \lambda \cdot PRF}{2}</div>
+</div>
+<script>
+const c = 299792458;
+const prfSlide = document.getElementById('prf-slide'), prfNum = document.getElementById('prf-num'), prfVal = document.getElementById('prf-val');
+const fSlide = document.getElementById('f-slide'), fNum = document.getElementById('f-num'), fVal = document.getElementById('f-val');
+const nSlide = document.getElementById('n-slide'), nNum = document.getElementById('n-num'), nVal = document.getElementById('n-val');
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+
+function sync(src, dest, display, unit) { dest.value = src.value; display.innerText = `${src.value} ${unit}`; update(); }
+
+prfSlide.oninput = () => sync(prfSlide, prfNum, prfVal, 'Hz');
+prfNum.oninput = () => sync(prfNum, prfSlide, prfVal, 'Hz');
+fSlide.oninput = () => sync(fSlide, fNum, fVal, 'GHz');
+fNum.oninput = () => sync(fNum, fSlide, fVal, 'GHz');
+nSlide.oninput = () => sync(nSlide, nNum, nVal, '');
+nNum.oninput = () => sync(nNum, nSlide, nVal, '');
+
+function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+window.onresize = resize;
+
+function update() {
+  const prf = parseFloat(prfNum.value);
+  const f = parseFloat(fNum.value) * 1e9;
+  const n = parseInt(nNum.value);
+  const lambda = c / f;
+  
+  const v_n = (n * lambda * prf) / 2;
+  
+  document.getElementById('kpi-vms').innerText = v_n.toFixed(2);
+  document.getElementById('kpi-vkn').innerText = (v_n * 1.94384).toFixed(2);
+  document.getElementById('kpi-vkmh').innerText = (v_n * 3.6).toFixed(2);
+  
+  const v_all = [];
+  for(let i=1; i<=5; i++) {
+    v_all.push((i * lambda * prf) / 2);
+  }
+  draw(v_all, n);
+}
+
+function draw(v_all, active_n) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width, h = canvas.height;
+  
+  const margin = 40;
+  const max_v = v_all[4];
+  
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(margin, h-margin); ctx.lineTo(w-10, h-margin); ctx.stroke();
+  
+  const bw = (w - margin - 20) / 5;
+  for(let i=0; i<5; i++) {
+    let bx = margin + 10 + i*bw;
+    let bh = (v_all[i] / max_v) * (h - margin*2);
+    
+    ctx.fillStyle = (i+1 === active_n) ? '#f43f5e' : '#38bdf8';
+    ctx.fillRect(bx + bw*0.1, h - margin - bh, bw*0.8, bh);
+    
+    ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+    ctx.fillText('n=' + (i+1), bx + bw/2, h - margin + 20);
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(v_all[i].toFixed(0) + ' m/s', bx + bw/2, h - margin - bh - 10);
+  }
+}
+resize();
+</script>
+</body>
+</html>

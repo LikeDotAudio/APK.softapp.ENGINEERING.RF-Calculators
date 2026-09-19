@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPM to Hz Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"] {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>PPM to Hz Calculator</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts Parts Per Million (PPM) to frequency offset in Hertz. This is critical for oscillator frequency stability and tolerance specifications.</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Carrier Frequency (MHz)</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="freq-slider" min="1" max="10000" step="1" value="100">
+        <input type="number" id="freq-input" min="1" max="10000" step="1" value="100">
+      </div>
+    </div>
+    
+    <div class="control-group">
+      <div class="control-header">
+        <label>PPM Tolerance</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="ppm-slider" min="0.001" max="100" step="0.001" value="10">
+        <input type="number" id="ppm-input" min="0.001" max="100" step="0.001" value="10">
+      </div>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">&Delta;f (Hz)</div>
+        <div class="kpi-value" id="hz-out">1000</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">&Delta;f (kHz)</div>
+        <div class="kpi-value" id="khz-out">1.000</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Offset (%)</div>
+        <div class="kpi-value" id="pct-out">0.0010</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  &Delta;f = f<sub>0</sub> &times; (PPM / 10<sup>6</sup>)
+</div>
+
+<script>
+const freqSlider = document.getElementById('freq-slider');
+const freqInput = document.getElementById('freq-input');
+const ppmSlider = document.getElementById('ppm-slider');
+const ppmInput = document.getElementById('ppm-input');
+const hzOut = document.getElementById('hz-out');
+const khzOut = document.getElementById('khz-out');
+const pctOut = document.getElementById('pct-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+function setupSync(slider, input) {
+  slider.addEventListener('input', () => { input.value = slider.value; calculate(); });
+  input.addEventListener('input', () => { slider.value = input.value; calculate(); });
+}
+
+setupSync(freqSlider, freqInput);
+setupSync(ppmSlider, ppmInput);
+
+function calculate() {
+  const f0_MHz = parseFloat(freqInput.value) || 0;
+  const f0_Hz = f0_MHz * 1e6;
+  const ppm = parseFloat(ppmInput.value) || 0;
+  
+  const deltaF = f0_Hz * (ppm / 1e6);
+  
+  hzOut.textContent = deltaF.toFixed(0);
+  khzOut.textContent = (deltaF / 1000).toFixed(3);
+  pctOut.textContent = (ppm / 10000).toFixed(4);
+  
+  drawPlot(f0_MHz, deltaF);
+}
+
+function drawPlot(f0, deltaF) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  const padding = 40;
+  const graphWidth = width - padding * 2;
+  const graphHeight = height - padding * 2;
+  
+  const centerY = height - padding - 20;
+  
+  // Axis
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padding, centerY);
+  ctx.lineTo(width - padding, centerY);
+  ctx.stroke();
+  
+  // Center frequency
+  ctx.strokeStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.moveTo(width/2, centerY);
+  ctx.lineTo(width/2, padding);
+  ctx.stroke();
+  
+  // Offsets
+  ctx.strokeStyle = '#f43f5e';
+  ctx.setLineDash([5, 5]);
+  const offsetPx = graphWidth * 0.3; // Relative fixed view for drawing
+  ctx.beginPath();
+  ctx.moveTo(width/2 - offsetPx, centerY);
+  ctx.lineTo(width/2 - offsetPx, padding + 20);
+  ctx.moveTo(width/2 + offsetPx, centerY);
+  ctx.lineTo(width/2 + offsetPx, padding + 20);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Labels
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('f0', width/2, centerY + 15);
+  ctx.fillStyle = '#f43f5e';
+  ctx.fillText('-Δf', width/2 - offsetPx, centerY + 15);
+  ctx.fillText('+Δf', width/2 + offsetPx, centerY + 15);
+  
+  // Value label
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(`Δf = ${deltaF.toFixed(0)} Hz`, width/2, padding + 10);
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dBm to dBmV Calculator</title>
+    <style>
+        :root {
+          --bg-dark: #0f172a;
+          --card-bg: #1e293b;
+          --card-border: #334155;
+          --accent-blue: #38bdf8;
+          --accent-cyan: #22d3ee;
+          --accent-amber: #f59e0b;
+          --accent-rose: #f43f5e;
+          --accent-emerald: #10b981;
+          --text-main: #f8fafc;
+          --text-muted: #94a3b8;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background-color: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid-split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        .control-input-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] {
+            width: 80px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .kpi-cell {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+        .kpi-value {
+            font-family: monospace;
+            font-size: 1.25rem;
+            color: var(--accent-cyan);
+        }
+        .canvas-wrapper { width: 100%; height: 300px; position: relative; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.125rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>dBm to dBmV Calculator</h1>
+        <p>Convert power in dBm to voltage level in dBmV for CATV applications.</p>
+    </div>
+    
+    <div class="description-box">
+        In 75Ω systems like CATV, 0 dBmV is defined as 1 millivolt RMS across 75 ohms. 
+        dBm is an absolute power level referenced to 1 milliwatt. 
+        Because P = V² / Z, the voltage in dBmV can be calculated directly from power in dBm and the system impedance.
+    </div>
+
+    <div class="grid-split">
+        <div class="card controls-card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Power (dBm)</label>
+                </div>
+                <div class="control-input-group">
+                    <input type="range" id="dbm-slider" min="-50" max="50" step="0.1" value="0">
+                    <input type="number" id="dbm-input" min="-50" max="50" step="0.1" value="0">
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <label>Impedance (Ω)</label>
+                </div>
+                <div class="control-input-group">
+                    <input type="range" id="z-slider" min="25" max="300" step="1" value="75">
+                    <input type="number" id="z-input" min="25" max="300" step="1" value="75">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">dBmV</div>
+                    <div class="kpi-value" id="out-dbmv">48.75</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Voltage (mV)</div>
+                    <div class="kpi-value" id="out-mv">273.86</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Voltage (Vrms)</div>
+                    <div class="kpi-value" id="out-vrms">0.274</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card visualization-card">
+            <h3>CATV Signal Level Diagram</h3>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        dBmV = dBm + 10 &times; log&#8321;&#8320;(Z / 0.001)
+    </div>
+
+    <script>
+        const dbmSlider = document.getElementById('dbm-slider');
+        const dbmInput = document.getElementById('dbm-input');
+        const zSlider = document.getElementById('z-slider');
+        const zInput = document.getElementById('z-input');
+        
+        const outDbmv = document.getElementById('out-dbmv');
+        const outMv = document.getElementById('out-mv');
+        const outVrms = document.getElementById('out-vrms');
+        const canvas = document.getElementById('vizCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function sync(source, target) {
+            target.value = source.value;
+            update();
+        }
+
+        dbmSlider.addEventListener('input', () => sync(dbmSlider, dbmInput));
+        dbmInput.addEventListener('input', () => sync(dbmInput, dbmSlider));
+        zSlider.addEventListener('input', () => sync(zSlider, zInput));
+        zInput.addEventListener('input', () => sync(zInput, zSlider));
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            update();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function update() {
+            const dbm = parseFloat(dbmInput.value);
+            const z = parseFloat(zInput.value);
+            
+            // Power in Watts
+            const pW = Math.pow(10, (dbm - 30) / 10);
+            
+            // Voltage
+            const vrms = Math.sqrt(pW * z);
+            const mv = vrms * 1000;
+            
+            // dBmV
+            const dbmv = dbm + 10 * Math.log10(z / 0.001);
+            
+            outDbmv.textContent = dbmv.toFixed(2);
+            outMv.textContent = mv.toFixed(2);
+            outVrms.textContent = vrms.toFixed(3);
+            
+            draw(dbmv);
+        }
+
+        function draw(dbmv) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const w = canvas.width;
+            const h = canvas.height;
+            
+            // Draw scale
+            const maxDbmv = 100;
+            const minDbmv = -10;
+            
+            const normalizedY = (dbmv - minDbmv) / (maxDbmv - minDbmv);
+            const fillHeight = Math.max(0, Math.min(1, normalizedY)) * (h - 40);
+            
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(w/2 - 25, 20, 50, h - 40);
+            
+            ctx.fillStyle = dbmv > 15 ? '#f59e0b' : (dbmv > -15 ? '#10b981' : '#38bdf8');
+            ctx.fillRect(w/2 - 25, h - 20 - fillHeight, 50, fillHeight);
+            
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(w/2 - 35, 20); ctx.lineTo(w/2 - 25, 20); // 100
+            ctx.moveTo(w/2 - 35, h/2); ctx.lineTo(w/2 - 25, h/2); // 45
+            ctx.moveTo(w/2 - 35, h - 20); ctx.lineTo(w/2 - 25, h - 20); // -10
+            ctx.stroke();
+            
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('100 dBmV', w/2 - 40, 25);
+            ctx.fillText('45 dBmV', w/2 - 40, h/2 + 5);
+            ctx.fillText('-10 dBmV', w/2 - 40, h - 15);
+            
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 16px sans-serif';
+            const textY = Math.min(Math.max(h - 20 - fillHeight + 5, 30), h - 25);
+            ctx.fillText(dbmv.toFixed(1) + ' dBmV', w/2 + 35, textY);
+            
+            ctx.font = '12px sans-serif';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(dbmv > 15 ? 'High (Distortion Risk)' : (dbmv < -15 ? 'Low (Noise Risk)' : 'Nominal CATV'), w/2 + 35, textY + 20);
+        }
+
+        resizeCanvas();
+    </script>
+</body>
+</html>

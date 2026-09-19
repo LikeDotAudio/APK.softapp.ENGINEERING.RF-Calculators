@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reflex Klystron Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 20px; }
+        .header h1 { margin: 0 0 10px 0; color: var(--accent-blue); }
+        .desc-box { border-left: 4px solid var(--accent-blue); background: var(--card-bg); padding: 15px; margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--text-muted); font-size: 14px; }
+        .control-inputs { display: flex; gap: 10px; align-items: center; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 5px; border-radius: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-value { font-family: monospace; font-size: 1.2rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; position: relative; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .formula-box { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Reflex Klystron Calculator</h1>
+    </div>
+    <div class="desc-box">
+        <p>Calculates reflex klystron transit time and frequency operating modes based on beam and repeller voltages.</p>
+    </div>
+    <div class="grid">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><label>Beam Voltage V₀ (V)</label><span>100 - 3000</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="v0-slider" min="100" max="3000" step="10" value="500" oninput="sync('v0', this.value); calc()">
+                    <input type="number" id="v0-num" min="100" max="3000" step="10" value="500" oninput="sync('v0', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Repeller Voltage Vr (V)</label><span>50 - 1500</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="vr-slider" min="50" max="1500" step="10" value="200" oninput="sync('vr', this.value); calc()">
+                    <input type="number" id="vr-num" min="50" max="1500" step="10" value="200" oninput="sync('vr', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Cavity Gap d (mm)</label><span>0.5 - 5</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="d-slider" min="0.5" max="5" step="0.1" value="1.0" oninput="sync('d', this.value); calc()">
+                    <input type="number" id="d-num" min="0.5" max="5" step="0.1" value="1.0" oninput="sync('d', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Mode (n)</label><span>0 - 5</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="n-slider" min="0" max="5" step="1" value="1" oninput="sync('n', this.value); calc()">
+                    <input type="number" id="n-num" min="0" max="5" step="1" value="1" oninput="sync('n', this.value); calc()">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Electron Vel v₀</div>
+                    <div class="kpi-value" id="out-v0">0 Mm/s</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Transit Time (tr)</div>
+                    <div class="kpi-value" id="out-tr">0 ns</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Frequency (f)</div>
+                    <div class="kpi-value" id="out-f">0 GHz</div>
+                </div>
+            </div>
+        </div>
+        <div class="card visualization">
+            <div class="canvas-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="formula-box">
+        v₀ = √(2eV₀/m) &nbsp; | &nbsp; t_r = (n + 3/4) / f
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        
+        const e = 1.602e-19; // electron charge
+        const m = 9.109e-31; // electron mass
+
+        function sync(id, val) {
+            document.getElementById(id + '-slider').value = val;
+            document.getElementById(id + '-num').value = val;
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width * window.devicePixelRatio;
+            canvas.height = height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+
+        function calc() {
+            const V0 = parseFloat(document.getElementById('v0-num').value);
+            const Vr = parseFloat(document.getElementById('vr-num').value);
+            const d = parseFloat(document.getElementById('d-num').value) * 1e-3;
+            const n = parseFloat(document.getElementById('n-num').value);
+            
+            // v0 = sqrt(2 e V0 / m)
+            const v0 = Math.sqrt(2 * e * V0 / m);
+            
+            // Acceleration in repeller space a = e(V0+Vr)/(md)
+            // Transit time tr = 2m d v0 / (e(V0+Vr))
+            const tr = (2 * m * d * v0) / (e * (V0 + Vr));
+            
+            // f = (n + 3/4) / tr
+            const f = (n + 0.75) / tr;
+            
+            document.getElementById('out-v0').innerText = (v0 / 1e6).toFixed(1) + ' Mm/s';
+            document.getElementById('out-tr').innerText = (tr * 1e9).toFixed(3) + ' ns';
+            document.getElementById('out-f').innerText = (f / 1e9).toFixed(2) + ' GHz';
+
+            drawChart(V0, d, n, Vr);
+        }
+
+        function drawChart(V0, d, n_mode, curVr) {
+            ctx.clearRect(0, 0, width, height);
+            
+            ctx.strokeStyle = '#334155';
+            ctx.beginPath();
+            ctx.moveTo(40, height - 30);
+            ctx.lineTo(width - 20, height - 30);
+            ctx.stroke();
+            
+            // Repeller voltage modes curve
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            
+            for (let n = 0; n <= 3; n++) {
+                ctx.beginPath();
+                for (let i = 0; i <= 100; i++) {
+                    let f = 5e9 + 10e9 * (i/100); // scan freq
+                    // tr = (n+0.75)/f
+                    // Vr = (2*m*d*v0) / (e*tr) - V0
+                    let v0 = Math.sqrt(2 * e * V0 / m);
+                    let tr = (n + 0.75) / f;
+                    let Vr = (2 * m * d * v0) / (e * tr) - V0;
+                    
+                    if (Vr < 50 || Vr > 1500) continue;
+                    
+                    let x = 40 + (width - 60) * ((Vr - 50) / 1450);
+                    // Power curve approximation: gaussian around central frequency
+                    let power = Math.exp(-Math.pow(f - 10e9, 2)/(2*1e18)) * 100;
+                    let y = height - 30 - power;
+                    
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                
+                // Label mode
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '10px sans-serif';
+                // simplified marker
+            }
+            
+            // Mark current Vr
+            let curX = 40 + (width - 60) * ((curVr - 50) / 1450);
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(curX, height - 30, 5, 0, 2*Math.PI);
+            ctx.fill();
+            
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('Vr (Repeller Voltage)', width/2 - 40, height - 10);
+            ctx.fillText('Power', 5, 20);
+        }
+
+        window.addEventListener('resize', () => { resizeCanvas(); calc(); });
+        resizeCanvas();
+        calc();
+    </script>
+</body>
+</html>

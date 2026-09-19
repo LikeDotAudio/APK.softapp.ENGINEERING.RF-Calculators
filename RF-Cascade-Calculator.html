@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RF Cascade Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .header { margin-bottom: 2rem; }
+
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+        }
+
+        .stage-control {
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0.5rem;
+            background: var(--bg-dark);
+        }
+
+        .stage-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            color: var(--accent-cyan);
+            font-weight: bold;
+        }
+
+        .param-row {
+            display: grid;
+            grid-template-columns: 60px 1fr 60px;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.25rem;
+            font-size: 0.875rem;
+        }
+
+        input[type="range"] { accent-color: var(--accent-cyan); }
+        input[type="number"] {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem;
+            border-radius: 0.25rem;
+            width: 100%;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.25rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
+
+        .canvas-wrapper {
+            width: 100%;
+            height: 400px;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+        canvas { width: 100%; height: 100%; }
+
+        .formula-box {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1rem;
+        }
+
+        .stages-container {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>RF Cascade Calculator</h1>
+        <p class="text-muted">Calculate cumulative Gain, Noise Figure, and OIP3 using Friis formulas.</p>
+    </div>
+
+    <div class="description-box">
+        <p>Friis formulas for noise factor: F = F1 + (F2-1)/G1 + (F3-1)/(G1 G2) + ...<br>
+        Cascaded IP3: 1/IP3 = 1/IP3_1 + 1/(IP3_2 * G1) + ... (linear scale)</p>
+    </div>
+
+    <div class="grid-layout">
+        <div class="card controls">
+            <h3>Stages</h3>
+            <div class="stages-container" id="stages-list">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <div class="card visualization">
+            <h3>System Performance</h3>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total Gain (dB)</div>
+                    <div class="kpi-value" id="tot-gain">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total NF (dB)</div>
+                    <div class="kpi-value" id="tot-nf">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Total OIP3 (dBm)</div>
+                    <div class="kpi-value" id="tot-oip3">-</div>
+                </div>
+            </div>
+            
+            <h3>Cascade Block Diagram</h3>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-box">
+        F_total = F1 + (F2-1)/G1 + ... &nbsp; | &nbsp; Gain_total(dB) = G1(dB) + G2(dB) + ...
+    </div>
+
+    <script>
+        const stagesData = Array(6).fill(0).map((_, i) => ({
+            active: i < 3, // first 3 active by default
+            gain: i === 0 ? 15 : (i === 1 ? -3 : 10),
+            nf: i === 0 ? 2 : (i === 1 ? 3 : 5),
+            oip3: i === 0 ? 20 : (i === 1 ? 50 : 25)
+        }));
+
+        const container = document.getElementById('stages-list');
+        const canvas = document.getElementById('vizCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function createStageHTML(idx, data) {
+            return `
+                <div class="stage-control" style="opacity: ${data.active ? 1 : 0.5}">
+                    <div class="stage-header">
+                        <span>Stage ${idx + 1}</span>
+                        <input type="checkbox" id="active-${idx}" ${data.active ? 'checked' : ''} onchange="toggleStage(${idx})">
+                    </div>
+                    ${createParamRow(idx, 'Gain', 'dB', data.gain, -30, 40, 'gain')}
+                    ${createParamRow(idx, 'NF', 'dB', data.nf, 0, 30, 'nf')}
+                    ${createParamRow(idx, 'OIP3', 'dBm', data.oip3, -20, 50, 'oip3')}
+                </div>
+            `;
+        }
+
+        function createParamRow(idx, label, unit, val, min, max, key) {
+            return `
+                <div class="param-row">
+                    <span>${label}</span>
+                    <input type="range" id="sl-${key}-${idx}" min="${min}" max="${max}" step="0.1" value="${val}" ${!stagesData[idx].active ? 'disabled' : ''} oninput="updateVal(${idx}, '${key}', this.value)">
+                    <input type="number" id="num-${key}-${idx}" value="${val}" step="0.1" ${!stagesData[idx].active ? 'disabled' : ''} oninput="updateVal(${idx}, '${key}', this.value, true)">
+                </div>
+            `;
+        }
+
+        function renderStages() {
+            container.innerHTML = stagesData.map((d, i) => createStageHTML(i, d)).join('');
+            calculateCascade();
+        }
+
+        window.toggleStage = function(idx) {
+            stagesData[idx].active = !stagesData[idx].active;
+            renderStages();
+        }
+
+        window.updateVal = function(idx, key, val, fromNum = false) {
+            val = parseFloat(val);
+            if(isNaN(val)) return;
+            stagesData[idx][key] = val;
+            
+            if (fromNum) {
+                document.getElementById(`sl-${key}-${idx}`).value = val;
+            } else {
+                document.getElementById(`num-${key}-${idx}`).value = val;
+            }
+            calculateCascade();
+        }
+
+        let cascadeResults = [];
+
+        function calculateCascade() {
+            let totalGainLinear = 1;
+            let totalGainDB = 0;
+            let totalFactor = 1; // F
+            let totalIP3Inv = 0; // 1 / IP3_linear_W
+
+            cascadeResults = [];
+
+            let isFirst = true;
+
+            stagesData.forEach((st, i) => {
+                if (!st.active) {
+                    cascadeResults.push(null);
+                    return;
+                }
+
+                const g_lin = Math.pow(10, st.gain / 10);
+                const f_lin = Math.pow(10, st.nf / 10);
+                // Convert OIP3 dBm to IIP3 dBm, then to mW, then to W
+                // Actually Friis IP3 cascades on IIP3 or OIP3 depending on ref plane. 
+                // Using standard OIP3 cascade formula:
+                // OIP3_tot = 1 / ( 1/(OIP3_2) + 1/(OIP3_1 * G2) + ... )
+                const oip3_lin_mW = Math.pow(10, st.oip3 / 10);
+                
+                if (isFirst) {
+                    totalGainDB = st.gain;
+                    totalGainLinear = g_lin;
+                    totalFactor = f_lin;
+                    totalIP3Inv = 1 / oip3_lin_mW;
+                    isFirst = false;
+                } else {
+                    totalFactor += (f_lin - 1) / totalGainLinear;
+                    // OIP3 cascade: 
+                    // OIP3_new = 1 / ( 1/(OIP3_next) + 1/(OIP3_prev * G_next) )
+                    totalIP3Inv = (1 / oip3_lin_mW) + (totalIP3Inv / g_lin);
+                    
+                    totalGainDB += st.gain;
+                    totalGainLinear *= g_lin;
+                }
+
+                const currNF = 10 * Math.log10(totalFactor);
+                const currOIP3 = 10 * Math.log10(1 / totalIP3Inv);
+
+                cascadeResults.push({
+                    gain: totalGainDB,
+                    nf: currNF,
+                    oip3: currOIP3
+                });
+            });
+
+            const finalRes = cascadeResults.slice().reverse().find(r => r !== null) || {gain:0, nf:0, oip3:0};
+
+            document.getElementById('tot-gain').textContent = finalRes.gain.toFixed(1);
+            document.getElementById('tot-nf').textContent = finalRes.nf.toFixed(2);
+            document.getElementById('tot-oip3').textContent = finalRes.oip3.toFixed(1);
+
+            drawDiagram();
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            drawDiagram();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawDiagram() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const activeStages = stagesData.map((d,i) => ({d, i, res: cascadeResults[i]})).filter(x => x.d.active);
+            if(activeStages.length === 0) return;
+
+            const n = activeStages.length;
+            const blockW = 80;
+            const blockH = 60;
+            const spacing = (canvas.width - 100 - (n * blockW)) / (n + 1);
+            const startX = 50 + spacing;
+            const y = canvas.height / 2 - blockH / 2;
+
+            ctx.font = '12px system-ui';
+            ctx.textAlign = 'center';
+
+            // Draw line
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(50, canvas.height/2);
+            ctx.lineTo(canvas.width - 50, canvas.height/2);
+            ctx.stroke();
+
+            activeStages.forEach((stage, idx) => {
+                const x = startX + idx * (blockW + spacing);
+                
+                // Block
+                ctx.fillStyle = '#1e293b';
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.fillRect(x, y, blockW, blockH);
+                ctx.strokeRect(x, y, blockW, blockH);
+
+                // Stage Info
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillText(`Stg ${stage.i+1}`, x + blockW/2, y + 20);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText(`${stage.d.gain}dB`, x + blockW/2, y + 40);
+
+                // Cumulative Info below block
+                if (stage.res) {
+                    ctx.fillStyle = '#22d3ee';
+                    ctx.fillText(`G: ${stage.res.gain.toFixed(1)}`, x + blockW + spacing/2, y + blockH + 20);
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.fillText(`NF: ${stage.res.nf.toFixed(1)}`, x + blockW + spacing/2, y + blockH + 35);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillText(`IP3: ${stage.res.oip3.toFixed(1)}`, x + blockW + spacing/2, y + blockH + 50);
+                }
+            });
+
+            // Input / Output Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('IN', 50, canvas.height/2 - 10);
+            ctx.fillText('OUT', canvas.width - 50, canvas.height/2 - 10);
+        }
+
+        renderStages();
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+</html>

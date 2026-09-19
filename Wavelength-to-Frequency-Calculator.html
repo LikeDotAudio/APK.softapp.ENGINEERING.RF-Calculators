@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wavelength to Frequency Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"], select {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Wavelength to Frequency Calculator</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts wavelength (&lambda;) to frequency (f) using the speed of light in a vacuum (c &approx; 3&times;10<sup>8</sup> m/s).</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Wavelength</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="wl-slider" min="-4" max="4" step="0.1" value="0">
+        <input type="number" id="wl-input" value="1">
+        <select id="wl-unit">
+          <option value="0.001">mm</option>
+          <option value="0.01">cm</option>
+          <option value="1" selected>m</option>
+          <option value="1000">km</option>
+        </select>
+      </div>
+      <small style="color: var(--text-muted)">Slider is logarithmic (10^x meters)</small>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Frequency (Hz)</div>
+        <div class="kpi-value" id="hz-out">299792458</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Frequency (MHz)</div>
+        <div class="kpi-value" id="mhz-out">299.79</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">ITU Band</div>
+        <div class="kpi-value" id="band-out">VHF</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  f = c / &lambda; &nbsp;&nbsp;(c = 299,792,458 m/s)
+</div>
+
+<script>
+const wlSlider = document.getElementById('wl-slider');
+const wlInput = document.getElementById('wl-input');
+const wlUnit = document.getElementById('wl-unit');
+
+const hzOut = document.getElementById('hz-out');
+const mhzOut = document.getElementById('mhz-out');
+const bandOut = document.getElementById('band-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+const c = 299792458; // m/s
+
+wlSlider.addEventListener('input', () => {
+  const meters = Math.pow(10, wlSlider.value);
+  const mult = parseFloat(wlUnit.value);
+  wlInput.value = (meters / mult).toPrecision(4);
+  calculate();
+});
+
+wlInput.addEventListener('input', () => {
+  const val = parseFloat(wlInput.value);
+  const mult = parseFloat(wlUnit.value);
+  const meters = val * mult;
+  if(meters > 0) wlSlider.value = Math.log10(meters);
+  calculate();
+});
+
+wlUnit.addEventListener('change', () => {
+  const meters = Math.pow(10, wlSlider.value);
+  const mult = parseFloat(wlUnit.value);
+  wlInput.value = (meters / mult).toPrecision(4);
+  calculate();
+});
+
+
+function getBand(f) {
+  if (f < 3e3) return 'ULF/ELF';
+  if (f < 30e3) return 'VLF';
+  if (f < 300e3) return 'LF';
+  if (f < 3e6) return 'MF';
+  if (f < 30e6) return 'HF';
+  if (f < 300e6) return 'VHF';
+  if (f < 3e9) return 'UHF';
+  if (f < 30e9) return 'SHF';
+  if (f < 300e9) return 'EHF';
+  return 'THF/Optical';
+}
+
+function calculate() {
+  const val = parseFloat(wlInput.value) || 0;
+  const mult = parseFloat(wlUnit.value);
+  const meters = val * mult;
+  
+  if(meters > 0) {
+    const f = c / meters;
+    hzOut.textContent = f.toPrecision(6);
+    mhzOut.textContent = (f / 1e6).toPrecision(6);
+    bandOut.textContent = getBand(f);
+    drawPlot(meters, f);
+  }
+}
+
+function drawPlot(meters, f) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  // Electromagnetic Spectrum bar
+  const padding = 30;
+  const barY = height / 2 - 20;
+  const barH = 40;
+  const barW = width - 2 * padding;
+  
+  // Draw gradient
+  const gradient = ctx.createLinearGradient(padding, 0, width - padding, 0);
+  gradient.addColorStop(0, '#f43f5e'); // Low freq, long wave (Red)
+  gradient.addColorStop(0.5, '#f59e0b');
+  gradient.addColorStop(1, '#38bdf8'); // High freq, short wave (Blue)
+  
+  ctx.fillStyle = gradient;
+  ctx.fillRect(padding, barY, barW, barH);
+  
+  // Labels
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('3 kHz', padding, barY + barH + 20);
+  ctx.fillText('300 GHz', width - padding - 40, barY + barH + 20);
+  
+  ctx.fillText('100 km', padding, barY - 10);
+  ctx.fillText('1 mm', width - padding - 30, barY - 10);
+  
+  // Current position indicator
+  // Map f from 3e3 to 300e9 log scale
+  const minLogF = Math.log10(3e3);
+  const maxLogF = Math.log10(300e9);
+  const curLogF = Math.log10(f);
+  
+  let t = (curLogF - minLogF) / (maxLogF - minLogF);
+  t = Math.max(0, Math.min(1, t)); // clamp
+  
+  const markerX = padding + t * barW;
+  
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(markerX, barY - 10);
+  ctx.lineTo(markerX, barY + barH + 10);
+  ctx.stroke();
+  
+  // Marker text
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.fillText('Current', markerX, barY - 25);
+}
+
+window.addEventListener('resize', calculate);
+calculate(); // Init
+</script>
+</body>
+</html>

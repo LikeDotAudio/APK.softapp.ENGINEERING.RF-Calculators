@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Watt to Milliwatt Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"] {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Watt to Milliwatt Calculator</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts power in Watts to milliwatts, microwatts, and decibel notations (dBm, dBW).</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Power (Watts)</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="w-slider" min="0.001" max="1000" step="0.001" value="1">
+        <input type="number" id="w-input" min="0.001" max="1000" step="0.001" value="1">
+      </div>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Milliwatts (mW)</div>
+        <div class="kpi-value" id="mw-out">1000</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Microwatts (&micro;W)</div>
+        <div class="kpi-value" id="uw-out">1000000</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">dBm</div>
+        <div class="kpi-value" id="dbm-out">30.00</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">dBW</div>
+        <div class="kpi-value" id="dbw-out">0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  mW = W &times; 1000 &nbsp;&nbsp;|&nbsp;&nbsp; dBm = 10 &times; log<sub>10</sub>(mW)
+</div>
+
+<script>
+const wSlider = document.getElementById('w-slider');
+const wInput = document.getElementById('w-input');
+
+const mwOut = document.getElementById('mw-out');
+const uwOut = document.getElementById('uw-out');
+const dbmOut = document.getElementById('dbm-out');
+const dbwOut = document.getElementById('dbw-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+function setupSync(slider, input) {
+  slider.addEventListener('input', () => { input.value = slider.value; calculate(); });
+  input.addEventListener('input', () => { slider.value = input.value; calculate(); });
+}
+
+setupSync(wSlider, wInput);
+
+function calculate() {
+  const w = parseFloat(wInput.value) || 0;
+  const mw = w * 1000;
+  const uw = mw * 1000;
+  
+  let dbm = -Infinity;
+  let dbw = -Infinity;
+  if(w > 0) {
+    dbm = 10 * Math.log10(mw);
+    dbw = 10 * Math.log10(w);
+  }
+  
+  mwOut.textContent = mw.toPrecision(5);
+  uwOut.textContent = uw.toPrecision(5);
+  dbmOut.textContent = dbm.toFixed(2);
+  dbwOut.textContent = dbw.toFixed(2);
+  
+  drawPlot(dbm);
+}
+
+function drawPlot(dbm) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  const cx = width / 2;
+  const cy = height - 20;
+  const radius = Math.min(width/2, height - 40) - 20;
+  
+  // Background arc
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, Math.PI, 0);
+  ctx.lineWidth = 15;
+  ctx.strokeStyle = '#334155';
+  ctx.stroke();
+  
+  // Value arc (-30 to 60 dBm range approx)
+  const minDbm = -30;
+  const maxDbm = 60;
+  let t = (dbm - minDbm) / (maxDbm - minDbm);
+  t = Math.max(0, Math.min(1, t));
+  
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, Math.PI, Math.PI + t * Math.PI);
+  
+  if (t < 0.4) ctx.strokeStyle = '#38bdf8';
+  else if (t < 0.8) ctx.strokeStyle = '#f59e0b';
+  else ctx.strokeStyle = '#f43f5e';
+  
+  ctx.stroke();
+  
+  // Pointer
+  const angle = Math.PI + t * Math.PI;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(angle) * (radius - 10), cy + Math.sin(angle) * (radius - 10));
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#f8fafc';
+  ctx.stroke();
+  
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6, 0, Math.PI*2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  
+  // Text
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('-30 dBm', cx - radius, cy + 20);
+  ctx.fillText('+60 dBm', cx + radius, cy + 20);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillText(dbm.toFixed(1) + ' dBm', cx, cy - radius/2);
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Milliwatt to Watt Calculator</title>
+    <style>
+        :root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header h1 { color: var(--accent-blue); margin-top:0;}
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-input-group { display: flex; gap: 1rem; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
+        .canvas-wrapper { width: 100%; height: 300px; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Milliwatt to Watt Calculator</h1>
+        <p>Simple linear power conversion tool.</p>
+    </div>
+    <div class="description-box">
+        1 Watt = 1000 milliwatts.
+    </div>
+    <div class="grid-split">
+        <div class="card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header"><label>Power (mW)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="mw-slider" min="0" max="10000" step="1" value="1000">
+                    <input type="number" id="mw-input" min="0" max="10000" step="1" value="1000">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Watts (W)</div>
+                    <div class="kpi-value" id="out-w">1.000</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Microwatts (µW)</div>
+                    <div class="kpi-value" id="out-uw">1000000</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">dBm</div>
+                    <div class="kpi-value" id="out-dbm">30.00</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Power Gauge</h3>
+            <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-section">W = mW / 1000</div>
+    <script>
+        const s = document.getElementById('mw-slider'), i = document.getElementById('mw-input');
+        const oW = document.getElementById('out-w'), oUw = document.getElementById('out-uw'), oDbm = document.getElementById('out-dbm');
+        const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
+        function sync(src, tgt) { tgt.value = src.value; update(); }
+        s.addEventListener('input', () => sync(s, i)); i.addEventListener('input', () => sync(i, s));
+        function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+        window.addEventListener('resize', resize);
+        
+        function update() {
+            const mw = parseFloat(i.value);
+            const w = mw / 1000;
+            const uw = mw * 1000;
+            const dbm = mw > 0 ? 10 * Math.log10(mw) : -Infinity;
+            
+            oW.textContent = w.toFixed(3);
+            oUw.textContent = uw.toExponential(2);
+            oDbm.textContent = mw > 0 ? dbm.toFixed(2) : '-∞';
+            draw(mw);
+        }
+        function draw(mw) {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            const cx = canvas.width/2, cy = canvas.height - 20;
+            const r = Math.min(cx, canvas.height) - 20;
+            
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, Math.PI, 2*Math.PI);
+            ctx.lineWidth = 15; ctx.strokeStyle = '#334155'; ctx.stroke();
+            
+            let p = mw / 10000;
+            let endAngle = Math.PI + p * Math.PI;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, Math.PI, endAngle);
+            ctx.strokeStyle = '#10b981'; ctx.stroke();
+            
+            ctx.fillStyle = '#f8fafc'; ctx.font = '24px monospace'; ctx.textAlign='center';
+            ctx.fillText(mw + ' mW', cx, cy - 40);
+        }
+        resize();
+    </script>
+</body>
+</html>

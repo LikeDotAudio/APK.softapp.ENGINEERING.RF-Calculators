@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delta to Wye Conversion Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body { margin: 0; padding: 20px; font-family: 'Segoe UI', system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); }
+.description-box { border-left: 4px solid var(--accent-blue); background-color: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; border-radius: 0 4px 4px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+.control-group { margin-bottom: 20px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.control-input { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 15px; margin-top: 20px; }
+.kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
+.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; position: relative; }
+canvas { width: 100%; height: 100%; border-radius: 4px; }
+.formula-section { margin-top: 20px; background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Delta to Wye Conversion Calculator</h1>
+<div class="description-box">
+  Converts a Delta (&Delta;) network of resistors to an equivalent Wye (Y or Star) network.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Delta (&Delta;) Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>R_ab (&Omega;)</span></div>
+      <div class="control-input">
+        <input type="range" id="rab-slider" min="1" max="1000" step="1" value="100" oninput="sync('rab', this.value)">
+        <input type="number" id="rab-num" min="1" max="1000" step="1" value="100" oninput="sync('rab', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>R_bc (&Omega;)</span></div>
+      <div class="control-input">
+        <input type="range" id="rbc-slider" min="1" max="1000" step="1" value="100" oninput="sync('rbc', this.value)">
+        <input type="number" id="rbc-num" min="1" max="1000" step="1" value="100" oninput="sync('rbc', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>R_ac (&Omega;)</span></div>
+      <div class="control-input">
+        <input type="range" id="rac-slider" min="1" max="1000" step="1" value="100" oninput="sync('rac', this.value)">
+        <input type="number" id="rac-num" min="1" max="1000" step="1" value="100" oninput="sync('rac', this.value)">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Ra</div>
+        <div class="kpi-value" id="kpi-ra">33.3</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Rb</div>
+        <div class="kpi-value" id="kpi-rb">33.3</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Rc</div>
+        <div class="kpi-value" id="kpi-rc">33.3</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Circuit Diagram</h3>
+    <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+  </div>
+</div>
+<div class="formula-section">
+  <h3>Conversion Formulas (Delta to Wye)</h3>
+  <p><code>Sum = R_ab + R_bc + R_ac</code></p>
+  <p><code>Ra = (R_ab * R_ac) / Sum</code></p>
+  <p><code>Rb = (R_ab * R_bc) / Sum</code></p>
+  <p><code>Rc = (R_ac * R_bc) / Sum</code></p>
+</div>
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  calculate();
+}
+function calculate() {
+  const rab = parseFloat(document.getElementById('rab-num').value);
+  const rbc = parseFloat(document.getElementById('rbc-num').value);
+  const rac = parseFloat(document.getElementById('rac-num').value);
+  const sum = rab + rbc + rac;
+  const ra = (rab * rac) / sum;
+  const rb = (rab * rbc) / sum;
+  const rc = (rac * rbc) / sum;
+  document.getElementById('kpi-ra').textContent = ra.toFixed(2);
+  document.getElementById('kpi-rb').textContent = rb.toFixed(2);
+  document.getElementById('kpi-rc').textContent = rc.toFixed(2);
+  drawCanvas(rab, rbc, rac, ra, rb, rc);
+}
+function drawCanvas(rab, rbc, rac, ra, rb, rc) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2; canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0,0,w,h);
+  
+  // draw delta and wye
+  const cx1 = w/4, cy1 = h/2, cx2 = 3*w/4, cy2 = h/2;
+  const L = Math.min(w/4, h/3) * 0.8;
+  
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.fillStyle = '#f8fafc'; ctx.font = '12px sans-serif';
+  
+  // Delta
+  ctx.beginPath();
+  ctx.moveTo(cx1, cy1 - L); ctx.lineTo(cx1 - L, cy1 + L); ctx.lineTo(cx1 + L, cy1 + L); ctx.closePath(); ctx.stroke();
+  ctx.fillText('a', cx1, cy1 - L - 10);
+  ctx.fillText('b', cx1 - L - 10, cy1 + L + 10);
+  ctx.fillText('c', cx1 + L + 10, cy1 + L + 10);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillText(rab.toFixed(1) + 'Ω', cx1 - L/2 - 30, cy1);
+  ctx.fillText(rac.toFixed(1) + 'Ω', cx1 + L/2 + 5, cy1);
+  ctx.fillText(rbc.toFixed(1) + 'Ω', cx1 - 10, cy1 + L + 20);
+
+  // Wye
+  ctx.strokeStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.moveTo(cx2, cy2); ctx.lineTo(cx2, cy2 - L);
+  ctx.moveTo(cx2, cy2); ctx.lineTo(cx2 - 0.866*L, cy2 + 0.5*L);
+  ctx.moveTo(cx2, cy2); ctx.lineTo(cx2 + 0.866*L, cy2 + 0.5*L);
+  ctx.stroke();
+  
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('a', cx2, cy2 - L - 10);
+  ctx.fillText('b', cx2 - 0.866*L - 15, cy2 + 0.5*L + 10);
+  ctx.fillText('c', cx2 + 0.866*L + 5, cy2 + 0.5*L + 10);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillText(ra.toFixed(1) + 'Ω', cx2 + 5, cy2 - L/2);
+  ctx.fillText(rb.toFixed(1) + 'Ω', cx2 - 0.4*L - 25, cy2 + 0.2*L);
+  ctx.fillText(rc.toFixed(1) + 'Ω', cx2 + 0.4*L + 5, cy2 + 0.2*L);
+}
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

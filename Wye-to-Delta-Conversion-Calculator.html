@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wye-Delta Conversion Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .header { margin-bottom: 2rem; }
+
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background: rgba(56, 189, 248, 0.1);
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+        }
+
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-inputs { display: flex; gap: 1rem; align-items: center; }
+
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            width: 100px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.25rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-amber); }
+
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 2/1;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; }
+
+        .formula-box {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Wye-Delta Conversion Calculator</h1>
+        <p class="text-muted">Convert resistor networks between Wye (Y / Star) and Delta (Δ) configurations.</p>
+    </div>
+
+    <div class="description-box">
+        <p>Wye-Delta transformations are useful for simplifying resistor networks that are neither in series nor in parallel. The equivalent resistances maintain identical terminal behaviors.</p>
+    </div>
+
+    <div class="grid-layout">
+        <div class="card controls">
+            <h3>Wye (Y) Resistors</h3>
+            
+            <div class="control-group">
+                <div class="control-header">
+                    <span style="color: var(--accent-cyan)">R<sub>a</sub> (Ω)</span>
+                    <span class="text-muted" id="ra-display">10 Ω</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="ra-slider" min="1" max="1000" step="1" value="10">
+                    <input type="number" id="ra-number" value="10" step="1">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span style="color: var(--accent-cyan)">R<sub>b</sub> (Ω)</span>
+                    <span class="text-muted" id="rb-display">20 Ω</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="rb-slider" min="1" max="1000" step="1" value="20">
+                    <input type="number" id="rb-number" value="20" step="1">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span style="color: var(--accent-cyan)">R<sub>c</sub> (Ω)</span>
+                    <span class="text-muted" id="rc-display">30 Ω</span>
+                </div>
+                <div class="control-inputs">
+                    <input type="range" id="rc-slider" min="1" max="1000" step="1" value="30">
+                    <input type="number" id="rc-number" value="30" step="1">
+                </div>
+            </div>
+
+            <h3>Delta (Δ) Equivalent</h3>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">R<sub>ab</sub> (Ω)</div>
+                    <div class="kpi-value" id="rab-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">R<sub>bc</sub> (Ω)</div>
+                    <div class="kpi-value" id="rbc-val">-</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">R<sub>ac</sub> (Ω)</div>
+                    <div class="kpi-value" id="rac-val">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card visualization">
+            <h3>Circuit Diagrams</h3>
+            <div class="canvas-wrapper">
+                <canvas id="vizCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-box">
+        R<sub>ab</sub> = (R<sub>a</sub>R<sub>b</sub> + R<sub>b</sub>R<sub>c</sub> + R<sub>c</sub>R<sub>a</sub>) / R<sub>c</sub>
+    </div>
+
+    <script>
+        function bindControls(id) {
+            const slider = document.getElementById(id + '-slider');
+            const num = document.getElementById(id + '-number');
+            const disp = document.getElementById(id + '-display');
+
+            slider.addEventListener('input', (e) => {
+                num.value = e.target.value;
+                if(disp) disp.textContent = e.target.value + ' Ω';
+                updateCalc();
+            });
+
+            num.addEventListener('input', (e) => {
+                slider.value = e.target.value;
+                if(disp) disp.textContent = e.target.value + ' Ω';
+                updateCalc();
+            });
+        }
+
+        bindControls('ra');
+        bindControls('rb');
+        bindControls('rc');
+
+        const canvas = document.getElementById('vizCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            updateCalc();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function updateCalc() {
+            const Ra = parseFloat(document.getElementById('ra-slider').value);
+            const Rb = parseFloat(document.getElementById('rb-slider').value);
+            const Rc = parseFloat(document.getElementById('rc-slider').value);
+            
+            const num = (Ra*Rb) + (Rb*Rc) + (Rc*Ra);
+            
+            const Rab = num / Rc;
+            const Rbc = num / Ra;
+            const Rac = num / Rb;
+
+            document.getElementById('rab-val').textContent = Rab.toFixed(2);
+            document.getElementById('rbc-val').textContent = Rbc.toFixed(2);
+            document.getElementById('rac-val').textContent = Rac.toFixed(2);
+
+            drawDiagram(Ra, Rb, Rc, Rab, Rbc, Rac);
+        }
+
+        function drawResistor(ctx, x1, y1, x2, y2, color, label, val) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.sqrt(dx*dx + dy*dy);
+            const ux = dx/len;
+            const uy = dy/len;
+            
+            const seg = len / 6;
+            
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + ux*seg, y1 + uy*seg);
+            
+            // zig zag
+            const nx = -uy * 8;
+            const ny = ux * 8;
+            
+            let cx = x1 + ux*seg;
+            let cy = y1 + uy*seg;
+            
+            for(let i=0; i<4; i++) {
+                cx += ux*seg;
+                cy += uy*seg;
+                ctx.lineTo(cx + (i%2===0?nx:-nx), cy + (i%2===0?ny:-ny));
+            }
+            
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // label
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '12px system-ui';
+            const mx = (x1+x2)/2;
+            const my = (y1+y2)/2;
+            ctx.fillText(label + '=' + val.toFixed(1) + 'Ω', mx + nx*2 - 20, my + ny*2 + 5);
+        }
+
+        function drawDiagram(Ra, Rb, Rc, Rab, Rbc, Rac) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const w = canvas.width / 2;
+            const h = canvas.height;
+            
+            // Center of Wye
+            const cx1 = w/2;
+            const cy1 = h/2;
+            const r = h/3;
+
+            // Nodes A, B, C
+            const Ax = cx1; const Ay = cy1 - r;
+            const Bx = cx1 - r*0.866; const By = cy1 + r*0.5;
+            const Cx = cx1 + r*0.866; const Cy = cy1 + r*0.5;
+
+            // Draw Wye
+            drawResistor(ctx, cx1, cy1, Ax, Ay, '#22d3ee', 'Ra', Ra);
+            drawResistor(ctx, cx1, cy1, Bx, By, '#22d3ee', 'Rb', Rb);
+            drawResistor(ctx, cx1, cy1, Cx, Cy, '#22d3ee', 'Rc', Rc);
+            
+            // Center of Delta
+            const cx2 = w + w/2;
+            const Ax2 = cx2; const Ay2 = cy1 - r;
+            const Bx2 = cx2 - r*0.866; const By2 = cy1 + r*0.5;
+            const Cx2 = cx2 + r*0.866; const Cy2 = cy1 + r*0.5;
+
+            // Draw Delta
+            drawResistor(ctx, Ax2, Ay2, Bx2, By2, '#f59e0b', 'Rab', Rab);
+            drawResistor(ctx, Bx2, By2, Cx2, Cy2, '#f59e0b', 'Rbc', Rbc);
+            drawResistor(ctx, Cx2, Cy2, Ax2, Ay2, '#f59e0b', 'Rac', Rac);
+            
+            // Draw node labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('A', Ax - 5, Ay - 10);
+            ctx.fillText('B', Bx - 15, By + 15);
+            ctx.fillText('C', Cx + 5, Cy + 15);
+
+            ctx.fillText('A', Ax2 - 5, Ay2 - 10);
+            ctx.fillText('B', Bx2 - 15, By2 + 15);
+            ctx.fillText('C', Cx2 + 5, Cy2 + 15);
+        }
+
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+</html>

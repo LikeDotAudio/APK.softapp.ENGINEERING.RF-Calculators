@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antenna Radiation Center Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+}
+.header { margin-bottom: 20px; }
+.desc-box {
+    border-left: 4px solid var(--accent-blue);
+    background: var(--card-bg);
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 0 4px 4px 0;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+@media(max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+}
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.control-group { margin-bottom: 15px; }
+.control-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 0.95em;
+}
+.control-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] {
+    width: 90px;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    color: var(--text-main);
+    padding: 5px;
+    border-radius: 4px;
+}
+.kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 20px;
+}
+.kpi-cell {
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    padding: 15px;
+    border-radius: 6px;
+    text-align: center;
+}
+.kpi-label {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-bottom: 5px;
+}
+.kpi-value {
+    font-family: monospace;
+    font-size: 1.3em;
+    color: var(--accent-cyan);
+}
+.canvas-wrapper {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+}
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.formula-section {
+    margin-top: 20px;
+    padding: 15px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    font-family: monospace;
+    color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>Antenna Radiation Center Calculator</h1>
+</div>
+<div class="desc-box">
+    Calculates the Radiation Center Above Ground Level (RCAGL) given tower height, bays, and spacing.
+</div>
+<div class="grid">
+    <div class="card controls-card">
+        <h2>Controls</h2>
+        <div id="controls-container"></div>
+        <div class="kpi-grid" id="kpi-container"></div>
+    </div>
+    
+    <div class="card visualization-card">
+        <h2>Visualization</h2>
+        <div class="canvas-wrapper">
+            <canvas id="vizCanvas"></canvas>
+        </div>
+    </div>
+</div>
+<div class="formula-section">
+    <strong>Formula:</strong> RCAGL = Antenna Center | Total Length = (Bays - 1) * Spacing (meters)
+</div>
+
+<script>
+const canvas = document.getElementById('vizCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+const controls = [{"id": "tower", "label": "Tower Height (m)", "min": 30, "max": 600, "step": 1, "default": 150}, {"id": "freq", "label": "Frequency (MHz)", "min": 88, "max": 108, "step": 0.1, "default": 98}, {"id": "bays", "label": "Number of Bays", "min": 1, "max": 16, "step": 1, "default": 4}, {"id": "spacing", "label": "Bay Spacing (\u03bb)", "min": 0.5, "max": 2.0, "step": 0.1, "default": 1.0}];
+const kpis = [{"id": "lambda", "label": "Wavelength (m)"}, {"id": "length", "label": "Total Antenna Length (m)"}, {"id": "rcagl", "label": "RCAGL (m)"}];
+const controlsContainer = document.getElementById('controls-container');
+const kpiContainer = document.getElementById('kpi-container');
+let state = {};
+window.calcData = {};
+
+controls.forEach(ctrl => {
+    state[ctrl.id] = ctrl.default;
+    const group = document.createElement('div');
+    group.className = 'control-group';
+    
+    const header = document.createElement('div');
+    header.className = 'control-header';
+    header.innerHTML = `<span>${ctrl.label}</span><span id="label-${ctrl.id}">${ctrl.default}</span>`;
+    
+    const inputWrapper = document.createElement('div');
+    inputWrapper.className = 'control-input';
+    
+    let extraAttrs = "";
+    if (ctrl.options) extraAttrs = "style='display:none;'";
+    
+    let selectHtml = "";
+    if (ctrl.options) {
+        selectHtml = `<select id="sel-${ctrl.id}" style="flex:1; background:var(--bg-dark); color:white; border:1px solid var(--card-border); padding:5px;">`;
+        ctrl.options.forEach((opt, idx) => {
+            selectHtml += `<option value="${idx}">${opt.name}</option>`;
+        });
+        selectHtml += `</select>`;
+    }
+    
+    inputWrapper.innerHTML = selectHtml + `
+        <input type="range" id="slider-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+        <input type="number" id="num-${ctrl.id}" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.default}" ${extraAttrs}>
+    `;
+    
+    group.appendChild(header);
+    group.appendChild(inputWrapper);
+    controlsContainer.appendChild(group);
+    
+    const sync = (val) => {
+        let v = parseFloat(val);
+        if(isNaN(v)) return;
+        if(v < ctrl.min) v = ctrl.min;
+        if(v > ctrl.max) v = ctrl.max;
+        document.getElementById(`slider-${ctrl.id}`).value = v;
+        if (!ctrl.options) document.getElementById(`num-${ctrl.id}`).value = v;
+        state[ctrl.id] = v;
+        document.getElementById(`label-${ctrl.id}`).textContent = ctrl.options ? ctrl.options[v].name : v;
+        updateValues();
+    };
+    
+    if (ctrl.options) {
+        document.getElementById(`sel-${ctrl.id}`).onchange = (e) => sync(e.target.value);
+    } else {
+        document.getElementById(`slider-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+        document.getElementById(`num-${ctrl.id}`).oninput = (e) => sync(e.target.value);
+    }
+});
+
+kpis.forEach(kpi => {
+    const cell = document.createElement('div');
+    cell.className = 'kpi-cell';
+    cell.innerHTML = `<div class="kpi-label">${kpi.label}</div><div class="kpi-value" id="kpi-${kpi.id}">-</div>`;
+    kpiContainer.appendChild(cell);
+});
+
+function updateValues() {
+    
+            const c = 299.792;
+            const wl = c / state.freq;
+            const totalLen = (state.bays - 1) * state.spacing * wl;
+            const rcagl = state.tower - (totalLen / 2); // Assumes top-mounted
+            
+            document.getElementById('kpi-lambda').textContent = wl.toFixed(2);
+            document.getElementById('kpi-length').textContent = totalLen.toFixed(2);
+            document.getElementById('kpi-rcagl').textContent = rcagl.toFixed(2);
+            window.calcData = { wl, totalLen, rcagl, tower: state.tower, bays: state.bays };
+        
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+            const w = canvas.width, h = canvas.height;
+            const scale = (h - 40) / (window.calcData.tower * 1.1);
+            
+            // Ground
+            ctx.fillStyle = '#10b981'; ctx.fillRect(0, h-20, w, 20);
+            
+            // Tower
+            const tw = 20;
+            const tx = w/2 - tw/2;
+            const th = window.calcData.tower * scale;
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(tx, h-20-th, tw, th);
+            
+            // Antenna Bays
+            ctx.fillStyle = '#f43f5e';
+            const baySpacingPx = (window.calcData.totalLen / (Math.max(1, window.calcData.bays - 1))) * scale;
+            let currentY = h - 20 - th;
+            for(let i=0; i<window.calcData.bays; i++) {
+                ctx.fillRect(tx - 10, currentY, tw + 20, 5);
+                currentY += baySpacingPx;
+            }
+            
+            // RCAGL Marker
+            const rcaglY = h - 20 - (window.calcData.rcagl * scale);
+            ctx.strokeStyle = '#22d3ee'; ctx.beginPath();
+            ctx.moveTo(tx + tw + 10, rcaglY); ctx.lineTo(w-40, rcaglY); ctx.stroke();
+            ctx.fillStyle = '#22d3ee'; ctx.font = '12px monospace';
+            ctx.fillText('RCAGL: ' + window.calcData.rcagl.toFixed(1) + 'm', w-90, rcaglY-5);
+        
+}
+
+// Initialize
+setTimeout(() => { resizeCanvas(); updateValues(); }, 50);
+</script>
+</body>
+</html>

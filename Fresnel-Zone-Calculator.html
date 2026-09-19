@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fresnel Zone Calculator</title>
+<style>
+:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
+body { margin: 0; padding: 20px; font-family: sans-serif; background: var(--bg-dark); color: var(--text-main); }
+.description-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 20px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.control-input { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 90px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 15px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
+.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; }
+canvas { width: 100%; height: 100%; }
+.formula-section { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Fresnel Zone Calculator</h1>
+<div class="description-box">Calculates the radius of the Fresnel zone at any point along the path. 60% clearance of the 1st Fresnel zone is typically required for line-of-sight propagation.</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Frequency (MHz)</span></div>
+      <div class="control-input">
+        <input type="range" id="f-slider" min="100" max="100000" step="100" value="2400" oninput="sync('f', this.value)">
+        <input type="number" id="f-num" min="100" max="100000" step="100" value="2400" oninput="sync('f', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Total Distance, D (km)</span></div>
+      <div class="control-input">
+        <input type="range" id="d-slider" min="0.1" max="100" step="0.1" value="10" oninput="sync('d', this.value); updateD1Max();">
+        <input type="number" id="d-num" min="0.1" max="100" step="0.1" value="10" oninput="sync('d', this.value); updateD1Max();">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Position, d1 (km)</span></div>
+      <div class="control-input">
+        <input type="range" id="d1-slider" min="0" max="10" step="0.01" value="5" oninput="sync('d1', this.value)">
+        <input type="number" id="d1-num" min="0" max="10" step="0.01" value="5" oninput="sync('d1', this.value)">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">F1 Max (Midpoint)</div><div class="kpi-value" id="kpi-max"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">F1 at d1</div><div class="kpi-value" id="kpi-d1"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">60% Clearance at d1</div><div class="kpi-value" id="kpi-60"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Path Profile</h3>
+    <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+  </div>
+</div>
+<div class="formula-section">
+  <h3>Formula</h3>
+  <p><code>r = 17.32 * sqrt((d1 * d2) / (f * D))</code> [where r is in meters, d1, d2, D in km, f in GHz]</p>
+</div>
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  if(id !== 'd') calculate();
+}
+function updateD1Max() {
+  const d = parseFloat(document.getElementById('d-num').value);
+  const d1Slider = document.getElementById('d1-slider');
+  const d1Num = document.getElementById('d1-num');
+  d1Slider.max = d; d1Num.max = d;
+  if(parseFloat(d1Num.value) > d) sync('d1', d);
+  calculate();
+}
+function calculate() {
+  const f_mhz = parseFloat(document.getElementById('f-num').value);
+  const d = parseFloat(document.getElementById('d-num').value);
+  const d1 = parseFloat(document.getElementById('d1-num').value);
+  
+  const f_ghz = f_mhz / 1000;
+  const d2 = d - d1;
+  
+  // Radius in meters
+  const r_max = 17.32 * Math.sqrt(((d/2) * (d/2)) / (f_ghz * d));
+  const r_d1 = 17.32 * Math.sqrt((d1 * d2) / (f_ghz * d));
+  const r_60 = 0.6 * r_d1;
+  
+  document.getElementById('kpi-max').textContent = r_max.toFixed(2) + ' m';
+  document.getElementById('kpi-d1').textContent = r_d1.toFixed(2) + ' m';
+  document.getElementById('kpi-60').textContent = r_60.toFixed(2) + ' m';
+  
+  drawCanvas(d, d1, f_ghz);
+}
+function drawCanvas(d, d1, f_ghz) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2; canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0,0,w,h);
+  
+  const cy = h/2;
+  
+  // Draw Fresnel Ellipsoid
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for(let i=0; i<=100; i++) {
+    const px = i/100 * d;
+    const p_d2 = d - px;
+    let r = 0;
+    if(px > 0 && px < d) r = 17.32 * Math.sqrt((px * p_d2) / (f_ghz * d));
+    const scaled_r = (r / (17.32 * Math.sqrt(d/4/f_ghz))) * (h/3);
+    const x = 20 + (w-40)*(i/100);
+    const y = cy - scaled_r;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  for(let i=100; i>=0; i--) {
+    const px = i/100 * d;
+    const p_d2 = d - px;
+    let r = 0;
+    if(px > 0 && px < d) r = 17.32 * Math.sqrt((px * p_d2) / (f_ghz * d));
+    const scaled_r = (r / (17.32 * Math.sqrt(d/4/f_ghz))) * (h/3);
+    const x = 20 + (w-40)*(i/100);
+    const y = cy + scaled_r;
+    ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.1)';
+  ctx.fill();
+
+  // Line of sight
+  ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(w-20, cy); ctx.stroke();
+  
+  // Position d1 indicator
+  const x_d1 = 20 + (w-40)*(d1/d);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(x_d1, cy - h/3); ctx.lineTo(x_d1, cy + h/3); ctx.stroke();
+  ctx.setLineDash([]);
+}
+window.addEventListener('resize', calculate);
+updateD1Max();
+</script>
+</body>
+</html>

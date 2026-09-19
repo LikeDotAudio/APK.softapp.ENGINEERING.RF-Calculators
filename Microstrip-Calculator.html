@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microstrip Impedance Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 20px; }
+        .header h1 { margin: 0 0 10px 0; color: var(--accent-blue); }
+        .desc-box { border-left: 4px solid var(--accent-blue); background: var(--card-bg); padding: 15px; margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--text-muted); font-size: 14px; }
+        .control-inputs { display: flex; gap: 10px; align-items: center; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 5px; border-radius: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-value { font-family: monospace; font-size: 1.2rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; position: relative; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .formula-box { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Microstrip Calculator</h1>
+    </div>
+    <div class="desc-box">
+        <p>Calculates microstrip transmission line parameters using standard models.</p>
+    </div>
+    <div class="grid">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><label>Trace Width W (mm)</label><span>0.1 - 20</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="w-slider" min="0.1" max="20" step="0.01" value="3.0" oninput="sync('w', this.value); calc()">
+                    <input type="number" id="w-num" min="0.1" max="20" step="0.01" value="3.0" oninput="sync('w', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Substrate Height h (mm)</label><span>0.1 - 5</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="h-slider" min="0.1" max="5" step="0.01" value="1.6" oninput="sync('h', this.value); calc()">
+                    <input type="number" id="h-num" min="0.1" max="5" step="0.01" value="1.6" oninput="sync('h', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Dielectric Constant εr</label><span>2 - 12</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="er-slider" min="2" max="12" step="0.1" value="4.4" oninput="sync('er', this.value); calc()">
+                    <input type="number" id="er-num" min="2" max="12" step="0.1" value="4.4" oninput="sync('er', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Conductor Thickness t (mm)</label><span>0.01 - 0.1</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="t-slider" min="0.01" max="0.1" step="0.001" value="0.035" oninput="sync('t', this.value); calc()">
+                    <input type="number" id="t-num" min="0.01" max="0.1" step="0.001" value="0.035" oninput="sync('t', this.value); calc()">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Impedance Z₀</div>
+                    <div class="kpi-value" id="out-z0">0 Ω</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Eff. Dielectric ε_eff</div>
+                    <div class="kpi-value" id="out-eff">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="card visualization">
+            <div class="canvas-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="formula-box">
+        Z₀ = f(W, h, εr, t) based on IPC / Wheeler models
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function sync(id, val) {
+            document.getElementById(id + '-slider').value = val;
+            document.getElementById(id + '-num').value = val;
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width * window.devicePixelRatio;
+            canvas.height = height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        
+        function calcMicrostrip(w, h, er, t) {
+            // Effective width due to thickness
+            let w_eff = w;
+            if (t > 0) {
+                let dw = (t / Math.PI) * Math.log(4 * Math.E / Math.sqrt(Math.pow(t/h, 2) + Math.pow(1/(Math.PI*(w/t + 1.1)), 2)));
+                w_eff = w + dw;
+            }
+            
+            let u = w_eff / h;
+            let ee = (er + 1) / 2 + ((er - 1) / 2) * Math.pow(1 + 12 / u, -0.5);
+            
+            let z0;
+            if (u <= 1) {
+                z0 = (60 / Math.sqrt(ee)) * Math.log(8 / u + 0.25 * u);
+            } else {
+                z0 = 120 * Math.PI / (Math.sqrt(ee) * (u + 1.393 + 0.667 * Math.log(u + 1.444)));
+            }
+            return { z0: z0, ee: ee };
+        }
+
+        function calc() {
+            const w = parseFloat(document.getElementById('w-num').value);
+            const h = parseFloat(document.getElementById('h-num').value);
+            const er = parseFloat(document.getElementById('er-num').value);
+            const t = parseFloat(document.getElementById('t-num').value);
+            
+            let res = calcMicrostrip(w, h, er, t);
+            
+            document.getElementById('out-z0').innerText = res.z0.toFixed(2) + ' Ω';
+            document.getElementById('out-eff').innerText = res.ee.toFixed(2);
+
+            drawChart(w, h, er, res.z0);
+        }
+
+        function drawChart(w, h, er, curZ0) {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Draw cross section simplified
+            let cx = width / 2;
+            let cy = height / 3;
+            
+            let drawW = Math.min(100, Math.max(20, w * 10));
+            let drawH = Math.min(80, Math.max(20, h * 10));
+            
+            // Substrate
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - 100, cy, 200, drawH);
+            ctx.strokeStyle = '#334155';
+            ctx.strokeRect(cx - 100, cy, 200, drawH);
+            
+            // Ground plane
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(cx - 100, cy + drawH, 200, 5);
+            
+            // Trace
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(cx - drawW/2, cy - 5, drawW, 5);
+            
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('W=' + w.toFixed(2), cx - 15, cy - 10);
+            ctx.fillText('h=' + h.toFixed(2), cx + 110, cy + drawH/2);
+            ctx.fillText('εr=' + er.toFixed(1), cx - 15, cy + drawH/2 + 5);
+
+            // Z0 vs W graph
+            let gy = height - 20;
+            let gh = height / 2.5;
+            let gx = 40;
+            let gw = width - 60;
+            
+            // Grid
+            ctx.strokeStyle = '#334155';
+            ctx.beginPath();
+            ctx.moveTo(gx, gy); ctx.lineTo(gx+gw, gy);
+            ctx.moveTo(gx, gy-gh); ctx.lineTo(gx, gy);
+            ctx.stroke();
+            
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let maxZ = 150;
+            for (let i = 0.1; i <= 20; i+=0.5) {
+                let tmpRes = calcMicrostrip(i, h, er, 0.035);
+                let x = gx + gw * (i / 20);
+                let y = gy - gh * (tmpRes.z0 / maxZ);
+                if (i === 0.1) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // Mark current
+            let curX = gx + gw * (w / 20);
+            let curY = gy - gh * (curZ0 / maxZ);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(curX, curY, 5, 0, 2*Math.PI);
+            ctx.fill();
+        }
+
+        window.addEventListener('resize', () => { resizeCanvas(); calc(); });
+        resizeCanvas();
+        calc();
+    </script>
+</body>
+</html>

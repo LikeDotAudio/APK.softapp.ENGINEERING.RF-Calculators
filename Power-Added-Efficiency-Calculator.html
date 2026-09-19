@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Power Added Efficiency Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-cyan); margin: 0 0 0.5rem 0; }
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; border-radius: 0 0.5rem 0.5rem 0; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 1.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+        .input-row { display: flex; gap: 1rem; align-items: center; }
+        input[type="range"] { flex: 1; accent-color: var(--accent-blue); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.25rem 0.5rem; border-radius: 0.25rem; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 16/9; background: var(--bg-dark); border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; }
+        .formula-section code { color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Power Added Efficiency Calculator</h1>
+    <p>Calculate RF amplifier efficiencies (PAE and Drain Efficiency) from power levels.</p>
+</div>
+
+<div class="description-box">
+    <p>Power Added Efficiency (PAE) measures the efficiency of an RF amplifier by accounting for the input RF power. Drain efficiency only considers the conversion of DC power to total output RF power.</p>
+</div>
+
+<div class="grid-split">
+    <div class="card controls">
+        <h3>Amplifier Parameters</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Output Power (Pout) [dBm]</label>
+                <span id="poutVal">30.0</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="poutRange" min="10" max="60" step="0.1" value="30" oninput="sync('pout', this.value)">
+                <input type="number" id="poutNum" min="10" max="60" step="0.1" value="30" oninput="sync('pout', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Amplifier Gain [dB]</label>
+                <span id="gainVal">15.0</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="gainRange" min="5" max="30" step="0.1" value="15" oninput="sync('gain', this.value)">
+                <input type="number" id="gainNum" min="5" max="30" step="0.1" value="15" oninput="sync('gain', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>DC Voltage (Vdc) [V]</label>
+                <span id="vdcVal">28.0</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="vdcRange" min="1" max="100" step="0.1" value="28" oninput="sync('vdc', this.value)">
+                <input type="number" id="vdcNum" min="1" max="100" step="0.1" value="28" oninput="sync('vdc', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>DC Current (Idc) [A]</label>
+                <span id="idcVal">0.1</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="idcRange" min="0.01" max="10" step="0.01" value="0.1" oninput="sync('idc', this.value)">
+                <input type="number" id="idcNum" min="0.01" max="10" step="0.01" value="0.1" oninput="sync('idc', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div class="card visualization">
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">PAE</div>
+                <div class="kpi-value" id="kpiPae">...</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Drain Efficiency</div>
+                <div class="kpi-value" id="kpiDrainEff" style="color:var(--accent-cyan);">...</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Power Dissipated</div>
+                <div class="kpi-value" id="kpiPdiss" style="color:var(--accent-rose);">...</div>
+            </div>
+        </div>
+
+        <h3>Efficiency Curve (Simulated Compression)</h3>
+        <div class="canvas-wrapper">
+            <canvas id="plot"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-section">
+    <p><strong>Power Added Efficiency:</strong> <code>PAE = ((Pout - Pin) / Pdc) × 100%</code></p>
+    <p><strong>Drain Efficiency:</strong> <code>η = (Pout / Pdc) × 100%</code></p>
+    <p><strong>Power Dissipated (Heat):</strong> <code>Pdiss = Pdc + Pin - Pout</code></p>
+    <p><em>*Note: Power values in formulas must be in Watts, not dBm.</em></p>
+</div>
+
+<script>
+function sync(id, val) {
+    document.getElementById(id + 'Range').value = val;
+    document.getElementById(id + 'Num').value = val;
+    document.getElementById(id + 'Val').innerText = Number(val).toFixed(2);
+    update();
+}
+
+function dbmToWatts(dbm) {
+    return Math.pow(10, (dbm - 30) / 10);
+}
+
+function update() {
+    const poutDbm = parseFloat(document.getElementById('poutNum').value);
+    const gainDb = parseFloat(document.getElementById('gainNum').value);
+    const vdc = parseFloat(document.getElementById('vdcNum').value);
+    const idc = parseFloat(document.getElementById('idcNum').value);
+
+    const pinDbm = poutDbm - gainDb;
+    
+    const poutW = dbmToWatts(poutDbm);
+    const pinW = dbmToWatts(pinDbm);
+    const pdc = vdc * idc;
+
+    const pae = ((poutW - pinW) / pdc) * 100;
+    const drainEff = (poutW / pdc) * 100;
+    const pdiss = pdc + pinW - poutW;
+
+    // Check for impossible states (e.g. creating energy)
+    const valid = (poutW - pinW) <= pdc;
+
+    if (valid && pae > 0) {
+        document.getElementById('kpiPae').innerText = pae.toFixed(1) + ' %';
+        document.getElementById('kpiDrainEff').innerText = drainEff.toFixed(1) + ' %';
+        document.getElementById('kpiPdiss').innerText = pdiss.toFixed(2) + ' W';
+    } else {
+        document.getElementById('kpiPae').innerText = 'Invalid';
+        document.getElementById('kpiDrainEff').innerText = 'Invalid';
+        document.getElementById('kpiPdiss').innerText = 'Invalid';
+    }
+
+    drawPlot(pinDbm, poutDbm, gainDb, pdc);
+}
+
+function drawPlot(currentPin, targetPout, linearGain, pdc) {
+    const canvas = document.getElementById('plot');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.offsetWidth;
+    const h = canvas.height = canvas.offsetHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    
+    // Axes
+    const margin = 40;
+    const cw = w - margin * 2;
+    const ch = h - margin * 2;
+    
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    
+    // Grid
+    for(let i=0; i<=5; i++) {
+        const y = margin + ch * (i/5);
+        ctx.beginPath(); ctx.moveTo(margin, y); ctx.lineTo(w-margin, y); ctx.stroke();
+        
+        const x = margin + cw * (i/5);
+        ctx.beginPath(); ctx.moveTo(x, margin); ctx.lineTo(x, h-margin); ctx.stroke();
+    }
+    
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('Pin (dBm)', w/2 - 20, h - 10);
+    
+    ctx.save();
+    ctx.translate(15, h/2 + 20);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillText('PAE (%)', 0, 0);
+    ctx.restore();
+
+    // Simulate PAE compression curve
+    // We'll sweep Pin from (currentPin - 15) to (currentPin + 5)
+    const pinStart = currentPin - 15;
+    const pinEnd = currentPin + 5;
+    const pinRange = pinEnd - pinStart;
+    
+    // P1dB assumption (for visual shape only)
+    const p1db_in = currentPin - 1; 
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#38bdf8'; // Blue for PAE
+    ctx.lineWidth = 2;
+
+    for (let i = 0; i <= cw; i++) {
+        const pinDbm = pinStart + (i / cw) * pinRange;
+        
+        // Simple compression model
+        let poutDbm;
+        if (pinDbm << p1db_in - 5) {
+            poutDbm = pinDbm + linearGain;
+        } else {
+            // Soft compression
+            const x = Math.pow(10, (pinDbm - p1db_in)/10);
+            poutDbm = pinDbm + linearGain - 10*Math.log10(1 + x);
+        }
+        
+        const pInW = dbmToWatts(pinDbm);
+        const pOutW = dbmToWatts(poutDbm);
+        
+        // Assume Pdc increases slightly with drive, but keep simple here
+        let currentPdc = pdc * (0.5 + 0.5 * (pOutW / dbmToWatts(targetPout)));
+        if (currentPdc < pdc * 0.2) currentPdc = pdc * 0.2; // Quiescent power
+        
+        let pae = ((pOutW - pInW) / currentPdc) * 100;
+        if (pae < 0) pae = 0;
+        if (pae > 100) pae = 100;
+
+        // Map to canvas (0 to 100%)
+        const xCanvas = margin + i;
+        const yCanvas = margin + ch - (pae / 100) * ch;
+
+        if (i === 0) ctx.moveTo(xCanvas, yCanvas);
+        else ctx.lineTo(xCanvas, yCanvas);
+    }
+    ctx.stroke();
+
+    // Mark current operating point
+    const currentX = margin + ((currentPin - pinStart) / pinRange) * cw;
+    const poutW = dbmToWatts(targetPout);
+    const pinW = dbmToWatts(currentPin);
+    const currentPae = ((poutW - pinW) / pdc) * 100;
+    const currentY = margin + ch - (currentPae / 100) * ch;
+
+    if (currentPae >= 0 && currentPae <= 100 && (poutW - pinW) <= pdc) {
+        ctx.beginPath();
+        ctx.fillStyle = '#f59e0b'; // Amber
+        ctx.arc(currentX, currentY, 5, 0, 2*Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.stroke();
+    }
+    
+    // Axis labels
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('0%', margin - 30, margin + ch);
+    ctx.fillText('100%', margin - 35, margin);
+    ctx.fillText(pinStart.toFixed(0), margin, h - 25);
+    ctx.fillText(pinEnd.toFixed(0), w - margin - 20, h - 25);
+}
+
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>

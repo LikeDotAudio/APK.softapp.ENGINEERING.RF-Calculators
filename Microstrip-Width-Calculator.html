@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microstrip Width Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin:0; padding: 20px; line-height: 1.5; }
+.header { margin-bottom: 20px; }
+.header h1 { margin: 0 0 10px 0; color: var(--accent-cyan); }
+.desc-box { border-left: 4px solid var(--accent-blue); padding: 15px; background: rgba(56, 189, 248, 0.05); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.desc-box p { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.card h3 { margin-top: 0; color: var(--text-main); border-bottom: 1px solid var(--card-border); padding-bottom: 10px; margin-bottom: 20px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; color: var(--text-muted); }
+.control-input { display: flex; gap: 15px; align-items: center; }
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] { width: 100px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px; border-radius: 4px; font-family: monospace; font-size: 1em; }
+input[type=number]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); text-align: center; }
+.kpi-label { font-size: 0.85em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula { margin-top: 20px; padding: 15px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); font-family: monospace; color: var(--accent-amber); text-align: center; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>Microstrip Width Calculator</h1>
+</div>
+<div class="desc-box">
+    <p>Calculate required trace width (W) to achieve a target impedance (Z₀).</p>
+</div>
+<div class="grid">
+    <div class="card controls">
+        <h3>Parameters</h3>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Target Impedance (Z₀) (Ω)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="Z0_slider" min="10" max="200" step="1" value="50">
+                <input type="number" id="Z0_num" min="10" max="200" step="1" value="50">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Substrate Height (h) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="h_slider" min="0.1" max="5" step="0.1" value="1.0">
+                <input type="number" id="h_num" min="0.1" max="5" step="0.1" value="1.0">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Relative Permittivity (εr) ()</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="er_slider" min="2" max="12" step="0.1" value="4.4">
+                <input type="number" id="er_num" min="2" max="12" step="0.1" value="4.4">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Trace Width (W)</div>
+                <div class="kpi-value" id="W">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">W/h Ratio</div>
+                <div class="kpi-value" id="W_h">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Effective εr</div>
+                <div class="kpi-value" id="eeff">-</div>
+            </div>
+
+        </div>
+    </div>
+    <div class="card visualization">
+        <h3>Visualization</h3>
+        <div class="canvas-wrapper">
+            <canvas id="visCanvas"></canvas>
+        </div>
+        <div class="formula">
+W/h < 2: W/h = 8e^A / (e^(2A) - 2)
+W/h > 2: W/h = (2/π)[B - 1 - ln(2B-1) + ...]
+        </div>
+    </div>
+</div>
+<script>
+
+const canvas = document.getElementById('visCanvas');
+const ctx = canvas.getContext('2d');
+let width = canvas.width;
+let height = canvas.height;
+
+function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    width = canvas.width;
+    height = canvas.height;
+    update();
+}
+window.addEventListener('resize', resize);
+
+function sync(id) {
+    const slider = document.getElementById(id + '_slider');
+    const num = document.getElementById(id + '_num');
+    slider.addEventListener('input', (e) => { num.value = e.target.value; update(); });
+    num.addEventListener('input', (e) => { slider.value = e.target.value; update(); });
+}
+
+function getVal(id) {
+    return parseFloat(document.getElementById(id + '_num').value);
+}
+
+function setKpi(id, val, unit) {
+    document.getElementById(id).innerText = isNaN(val) ? "Error" : val.toFixed(2) + " " + unit;
+}
+
+['Z0', 'h', 'er'].forEach(sync);
+
+function update() {
+    const Z0 = getVal('Z0');
+    const h = getVal('h');
+    const er = getVal('er');
+    
+    // Wheeler inverse formulas
+    const A = (Z0/60) * Math.sqrt((er+1)/2) + ((er-1)/(er+1)) * (0.23 + 0.11/er);
+    const B = 377 * Math.PI / (2 * Z0 * Math.sqrt(er));
+    
+    let u = 0; // W/h
+    
+    // Test W/h < 2 using A
+    const u_lt2 = 8 * Math.exp(A) / (Math.exp(2*A) - 2);
+    
+    // Test W/h > 2 using B
+    const u_gt2 = (2/Math.PI) * (B - 1 - Math.log(2*B - 1) + ((er-1)/(2*er)) * (Math.log(B - 1) + 0.39 - 0.61/er));
+    
+    if (u_lt2 <= 2) {
+        u = u_lt2;
+    } else {
+        u = u_gt2;
+    }
+    
+    const W = u * h;
+    
+    // recalculate eeff
+    let eeff = 0;
+    if (u <= 1) {
+        eeff = (er+1)/2 + (er-1)/2 * (Math.pow(1+12/u, -0.5) + 0.04*Math.pow(1-u, 2));
+    } else {
+        eeff = (er+1)/2 + (er-1)/2 * Math.pow(1+12/u, -0.5);
+    }
+    
+    setKpi('W', W, 'mm');
+    setKpi('W_h', u, '');
+    setKpi('eeff', eeff, '');
+    
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0,0,width,height);
+    
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(50, 20); ctx.lineTo(50, height-30); ctx.lineTo(width-20, height-30);
+    ctx.stroke();
+    
+    const er = getVal('er');
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for(let x=0; x<=width-70; x+=5) {
+        let z = 10 + (x/(width-70))*190;
+        let A = (z/60) * Math.sqrt((er+1)/2) + ((er-1)/(er+1)) * (0.23 + 0.11/er);
+        let B = 377 * Math.PI / (2 * z * Math.sqrt(er));
+        let u_val = 8 * Math.exp(A) / (Math.exp(2*A) - 2);
+        if (u_val > 2) u_val = (2/Math.PI) * (B - 1 - Math.log(2*B - 1) + ((er-1)/(2*er)) * (Math.log(B - 1) + 0.39 - 0.61/er));
+        
+        let px = 50 + x;
+        // W/h ranges from ~0 to ~15 for these Z0s
+        let py = height - 30 - Math.min(1, u_val/15)*(height-50);
+        if(x==0) ctx.moveTo(px,py);
+        else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    
+    const z_val = getVal('Z0');
+    const curr_w = getVal('W_h') || 0; // Using W/h for plot
+    const px = 50 + ((z_val-10)/190)*(width-70);
+    const py = height - 30 - Math.min(1, curr_w/15)*(height-50);
+    
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, 2*Math.PI);
+    ctx.fill();
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '12px monospace';
+    ctx.fillText('Z₀ (Ω)', width/2, height-10);
+    ctx.translate(20, height/2);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillText('W/h', 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+setTimeout(resize, 100);
+
+</script>
+</body>
+</html>

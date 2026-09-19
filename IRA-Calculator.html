@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Rejection Attenuation (IRA) Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 20px; }
+        .header h1 { margin: 0 0 10px 0; color: var(--accent-blue); }
+        .desc-box { border-left: 4px solid var(--accent-blue); background: var(--card-bg); padding: 15px; margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--text-muted); font-size: 14px; }
+        .control-inputs { display: flex; gap: 10px; align-items: center; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 5px; border-radius: 4px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-value { font-family: monospace; font-size: 1.2rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; position: relative; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .formula-box { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; text-align: center; font-family: monospace; color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Image Rejection Attenuation (IRA) Calculator</h1>
+    </div>
+    <div class="desc-box">
+        <p>Calculates the Image Rejection Attenuation (IRA) for a superheterodyne receiver given the wanted RF frequency, intermediate frequency (IF), preselector Q factor, and filter order n.</p>
+    </div>
+    <div class="grid">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><label>RF Frequency (MHz)</label><span>1 - 1000</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="rf-slider" min="1" max="1000" step="0.1" value="100" oninput="sync('rf', this.value); calc()">
+                    <input type="number" id="rf-num" min="1" max="1000" step="0.1" value="100" oninput="sync('rf', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>IF Frequency (MHz)</label><span>0.455 - 70</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="if-slider" min="0.455" max="70" step="0.001" value="10.7" oninput="sync('if', this.value); calc()">
+                    <input type="number" id="if-num" min="0.455" max="70" step="0.001" value="10.7" oninput="sync('if', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Preselector Q Factor</label><span>10 - 200</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="q-slider" min="10" max="200" step="1" value="50" oninput="sync('q', this.value); calc()">
+                    <input type="number" id="q-num" min="10" max="200" step="1" value="50" oninput="sync('q', this.value); calc()">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Filter Order (n)</label><span>1 - 4</span></div>
+                <div class="control-inputs">
+                    <input type="range" id="n-slider" min="1" max="4" step="1" value="1" oninput="sync('n', this.value); calc()">
+                    <input type="number" id="n-num" min="1" max="4" step="1" value="1" oninput="sync('n', this.value); calc()">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Image Freq (High)</div>
+                    <div class="kpi-value" id="out-fimg">0 MHz</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">IRA</div>
+                    <div class="kpi-value" id="out-ira">0 dB</div>
+                </div>
+            </div>
+        </div>
+        <div class="card visualization">
+            <div class="canvas-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="formula-box">
+        IRA = 10 log₁₀( 1 + [ (2·Q·f_image) / (f_image² - f_wanted²) ]^(2n) )
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function sync(id, val) {
+            document.getElementById(id + '-slider').value = val;
+            document.getElementById(id + '-num').value = val;
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width * window.devicePixelRatio;
+            canvas.height = height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+
+        function calc() {
+            const f_wanted = parseFloat(document.getElementById('rf-num').value);
+            const f_if = parseFloat(document.getElementById('if-num').value);
+            const Q = parseFloat(document.getElementById('q-num').value);
+            const n = parseFloat(document.getElementById('n-num').value);
+            
+            const f_img = f_wanted + 2 * f_if;
+            
+            // Formula components
+            const rho = (f_img / f_wanted) - (f_wanted / f_img);
+            const val = Q * rho;
+            const ira = 10 * Math.log10(1 + Math.pow(val, 2 * n));
+            
+            document.getElementById('out-fimg').innerText = f_img.toFixed(3) + ' MHz';
+            document.getElementById('out-ira').innerText = ira.toFixed(2) + ' dB';
+
+            drawChart(f_wanted, f_img, Q, n, f_if);
+        }
+
+        function drawChart(f_w, f_img, Q, n, f_if) {
+            ctx.clearRect(0, 0, width, height);
+            
+            const minF = Math.max(0.1, f_w - 3*f_if);
+            const maxF = f_img + 3*f_if;
+
+            // Grid
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for(let i = 0; i <= 10; i++) {
+                let x = 40 + (width - 60) * (i / 10);
+                let y = 20 + (height - 60) * (i / 10);
+                ctx.moveTo(x, 20); ctx.lineTo(x, height - 40);
+                ctx.moveTo(40, y); ctx.lineTo(width - 20, y);
+            }
+            ctx.stroke();
+
+            // Plot Frequency Response
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            const maxResp = 0; // 0 dB max
+            const minResp = -80; // dB
+            
+            for (let i = 0; i <= 200; i++) {
+                let f = minF + (maxF - minF) * (i / 200);
+                if (f <= 0) continue;
+                let rho = (f / f_w) - (f_w / f);
+                let a = 10 * Math.log10(1 + Math.pow(Q * rho, 2 * n));
+                let resp = -a; // negative for attenuation
+                if (resp < minResp) resp = minResp;
+                
+                let x = 40 + (width - 60) * ((f - minF) / (maxF - minF));
+                let y = 20 + (height - 60) * ((maxResp - resp) / (maxResp - minResp));
+                
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Mark F_wanted
+            let xw = 40 + (width - 60) * ((f_w - minF) / (maxF - minF));
+            ctx.fillStyle = '#10b981'; // Emerald
+            ctx.beginPath();
+            ctx.arc(xw, 20, 5, 0, 2*Math.PI);
+            ctx.fill();
+            
+            // Mark F_image
+            let xi = 40 + (width - 60) * ((f_img - minF) / (maxF - minF));
+            ctx.fillStyle = '#f43f5e'; // Rose
+            let a_img = 10 * Math.log10(1 + Math.pow(Q * ((f_img / f_w) - (f_w / f_img)), 2 * n));
+            let resp_img = Math.max(minResp, -a_img);
+            let yi = 20 + (height - 60) * ((maxResp - resp_img) / (maxResp - minResp));
+            ctx.beginPath();
+            ctx.arc(xi, yi, 5, 0, 2*Math.PI);
+            ctx.fill();
+
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(minF.toFixed(0) + ' M', 30, height - 20);
+            ctx.fillText(maxF.toFixed(0) + ' M', width - 40, height - 20);
+            ctx.fillText('0 dB', 5, 25);
+            ctx.fillText('-80 dB', 5, height - 35);
+        }
+
+        window.addEventListener('resize', () => { resizeCanvas(); calc(); });
+        resizeCanvas();
+        calc();
+    </script>
+</body>
+</html>

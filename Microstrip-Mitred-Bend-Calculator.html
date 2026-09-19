@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mitred Bend Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin:0; padding: 20px; line-height: 1.5; }
+.header { margin-bottom: 20px; }
+.header h1 { margin: 0 0 10px 0; color: var(--accent-cyan); }
+.desc-box { border-left: 4px solid var(--accent-blue); padding: 15px; background: rgba(56, 189, 248, 0.05); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
+.desc-box p { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.card h3 { margin-top: 0; color: var(--text-main); border-bottom: 1px solid var(--card-border); padding-bottom: 10px; margin-bottom: 20px; }
+.control-group { margin-bottom: 15px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; color: var(--text-muted); }
+.control-input { display: flex; gap: 15px; align-items: center; }
+input[type=range] { flex: 1; accent-color: var(--accent-blue); }
+input[type=number] { width: 100px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px; border-radius: 4px; font-family: monospace; font-size: 1em; }
+input[type=number]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
+.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); text-align: center; }
+.kpi-label { font-size: 0.85em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula { margin-top: 20px; padding: 15px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); font-family: monospace; color: var(--accent-amber); text-align: center; overflow-x: auto; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1>Mitred Bend Calculator</h1>
+</div>
+<div class="desc-box">
+    <p>Calculate optimal dimensions for a mitred microstrip bend to minimize reflection.</p>
+</div>
+<div class="grid">
+    <div class="card controls">
+        <h3>Parameters</h3>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Trace Width (W) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="W_slider" min="0.1" max="10" step="0.1" value="2.0">
+                <input type="number" id="W_num" min="0.1" max="10" step="0.1" value="2.0">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Substrate Height (h) (mm)</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="h_slider" min="0.1" max="5" step="0.1" value="1.0">
+                <input type="number" id="h_num" min="0.1" max="5" step="0.1" value="1.0">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Relative Permittivity (εr) ()</label>
+            </div>
+            <div class="control-input">
+                <input type="range" id="er_slider" min="2" max="12" step="0.1" value="4.4">
+                <input type="number" id="er_num" min="2" max="12" step="0.1" value="4.4">
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Mitre Fraction (M)</div>
+                <div class="kpi-value" id="mitre">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Cut Dimension (A)</div>
+                <div class="kpi-value" id="cut">-</div>
+            </div>
+
+            <div class="kpi-cell">
+                <div class="kpi-label">Line Z₀</div>
+                <div class="kpi-value" id="z0">-</div>
+            </div>
+
+        </div>
+    </div>
+    <div class="card visualization">
+        <h3>Visualization</h3>
+        <div class="canvas-wrapper">
+            <canvas id="visCanvas"></canvas>
+        </div>
+        <div class="formula">
+M = A/W ≈ 0.52 + 0.65 × e^(-1.35 × W/h)
+        </div>
+    </div>
+</div>
+<script>
+
+const canvas = document.getElementById('visCanvas');
+const ctx = canvas.getContext('2d');
+let width = canvas.width;
+let height = canvas.height;
+
+function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    width = canvas.width;
+    height = canvas.height;
+    update();
+}
+window.addEventListener('resize', resize);
+
+function sync(id) {
+    const slider = document.getElementById(id + '_slider');
+    const num = document.getElementById(id + '_num');
+    slider.addEventListener('input', (e) => { num.value = e.target.value; update(); });
+    num.addEventListener('input', (e) => { slider.value = e.target.value; update(); });
+}
+
+function getVal(id) {
+    return parseFloat(document.getElementById(id + '_num').value);
+}
+
+function setKpi(id, val, unit) {
+    document.getElementById(id).innerText = isNaN(val) ? "Error" : val.toFixed(2) + " " + unit;
+}
+
+['W', 'h', 'er'].forEach(sync);
+
+function update() {
+    const W = getVal('W');
+    const h = getVal('h');
+    const er = getVal('er');
+    
+    const u = W/h;
+    
+    // Optimal mitre calculation (Douville and James)
+    let M = 0;
+    if (u >= 0.25 && u <= 2.75) {
+        M = Math.max(0, 0.52 + 0.65 * Math.exp(-1.35 * u));
+    } else {
+        // rough extrapolation
+        M = 0.52 + 0.65 * Math.exp(-1.35 * u);
+    }
+    
+    const cut = M * W * Math.sqrt(2);
+    const A = M * W;
+    
+    const z0 = u <= 1 ? (60/Math.sqrt(er)) * Math.log(8/u + 0.25*u) : 120 * Math.PI / (Math.sqrt(er) * (u + 1.393 + 0.667*Math.log(u + 1.444)));
+    
+    setKpi('mitre', M * 100, '%');
+    setKpi('cut', A, 'mm');
+    setKpi('z0', z0, 'Ω (approx)');
+    
+    draw(W, M);
+}
+
+function draw(W, M) {
+    ctx.clearRect(0,0,width,height);
+    const cx = width/2;
+    const cy = height/2;
+    const scale = Math.min(width/(W*4), height/(W*4));
+    const sw = W * scale;
+    const d = M * sw;
+    
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(cx - 2*sw, cy + sw);
+    ctx.lineTo(cx + sw, cy + sw);
+    ctx.lineTo(cx + sw, cy - 2*sw);
+    ctx.lineTo(cx, cy - 2*sw);
+    ctx.lineTo(cx, cy - d);
+    ctx.lineTo(cx - d, cy);
+    ctx.lineTo(cx - 2*sw, cy);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.strokeStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx, cy - d);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - d, cy);
+    ctx.stroke();
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '12px monospace';
+    ctx.fillText('A', cx - d/2, cy + 15);
+}
+
+setTimeout(resize, 100);
+
+</script>
+</body>
+</html>

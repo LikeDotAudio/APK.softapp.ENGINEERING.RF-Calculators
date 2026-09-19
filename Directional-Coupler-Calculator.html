@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Directional Coupler Calculator</title>
+<style>
+:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8; }
+body { margin: 0; padding: 20px; font-family: 'Segoe UI', system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); }
+.description-box { border-left: 4px solid var(--accent-blue); background-color: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; border-radius: 0 4px 4px 0; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 20px; }
+.control-group { margin-bottom: 20px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.control-input { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 15px; margin-top: 20px; }
+.kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
+.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
+.kpi-value { font-family: monospace; font-size: 1.2em; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; position: relative; }
+canvas { width: 100%; height: 100%; border-radius: 4px; }
+.formula-section { margin-top: 20px; background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Directional Coupler Calculator</h1>
+<div class="description-box">
+  Calculates port powers and properties of a directional coupler based on coupling factor and directivity.
+</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Coupling (dB)</span></div>
+      <div class="control-input">
+        <input type="range" id="c-slider" min="3" max="30" step="0.1" value="10" oninput="sync('c', this.value)">
+        <input type="number" id="c-num" min="3" max="30" step="0.1" value="10" oninput="sync('c', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Directivity (dB)</span></div>
+      <div class="control-input">
+        <input type="range" id="d-slider" min="10" max="40" step="0.1" value="20" oninput="sync('d', this.value)">
+        <input type="number" id="d-num" min="10" max="40" step="0.1" value="20" oninput="sync('d', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Input Power P1 (dBm)</span></div>
+      <div class="control-input">
+        <input type="range" id="p1-slider" min="-50" max="50" step="1" value="0" oninput="sync('p1', this.value)">
+        <input type="number" id="p1-num" min="-50" max="50" step="1" value="0" oninput="sync('p1', this.value)">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Through (P2)</div><div class="kpi-value" id="kpi-p2"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Coupled (P3)</div><div class="kpi-value" id="kpi-p3"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Isolated (P4)</div><div class="kpi-value" id="kpi-p4"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Isolation</div><div class="kpi-value" id="kpi-iso"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Insertion Loss</div><div class="kpi-value" id="kpi-il"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Coupler Diagram</h3>
+    <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+  </div>
+</div>
+<div class="formula-section">
+  <h3>Formulas</h3>
+  <p><code>Coupling = -10 * log10(P3/P1)</code></p>
+  <p><code>Isolation = -10 * log10(P4/P1) = Coupling + Directivity</code></p>
+  <p><code>Insertion Loss = -10 * log10(P2/P1)</code> (Ideal lossless coupler assumption for remainder power)</p>
+</div>
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  calculate();
+}
+function calculate() {
+  const c = parseFloat(document.getElementById('c-num').value);
+  const d = parseFloat(document.getElementById('d-num').value);
+  const p1dBm = parseFloat(document.getElementById('p1-num').value);
+  
+  const iso = c + d;
+  const p3dBm = p1dBm - c;
+  const p4dBm = p1dBm - iso;
+  
+  // Power in Watts to find P2
+  const p1w = Math.pow(10, p1dBm/10);
+  const p3w = Math.pow(10, p3dBm/10);
+  const p4w = Math.pow(10, p4dBm/10);
+  let p2w = p1w - p3w - p4w;
+  if(p2w < 0) p2w = 0.000000001; // Avoid log(0)
+  const p2dBm = 10 * Math.log10(p2w);
+  const il = p1dBm - p2dBm;
+
+  document.getElementById('kpi-p2').textContent = p2dBm.toFixed(2) + ' dBm';
+  document.getElementById('kpi-p3').textContent = p3dBm.toFixed(2) + ' dBm';
+  document.getElementById('kpi-p4').textContent = p4dBm.toFixed(2) + ' dBm';
+  document.getElementById('kpi-iso').textContent = iso.toFixed(1) + ' dB';
+  document.getElementById('kpi-il').textContent = il.toFixed(2) + ' dB';
+  
+  drawCanvas(p1dBm, p2dBm, p3dBm, p4dBm);
+}
+function drawCanvas(p1, p2, p3, p4) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2; canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0,0,w,h);
+  
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+  ctx.strokeRect(w/4, h/3, w/2, h/3);
+  
+  ctx.beginPath();
+  // P1 to P2
+  ctx.moveTo(w/4 + 20, h/2 - 10); ctx.lineTo(3*w/4 - 20, h/2 - 10);
+  // P4 to P3 (coupled line)
+  ctx.moveTo(w/4 + 20, h/2 + 10); ctx.lineTo(3*w/4 - 20, h/2 + 10);
+  ctx.stroke();
+  
+  ctx.fillStyle = '#f8fafc'; ctx.font = '14px sans-serif';
+  ctx.fillText('Port 1 (In)', w/4 - 60, h/3 - 10);
+  ctx.fillText(p1.toFixed(1) + ' dBm', w/4 - 60, h/3 + 10);
+  
+  ctx.fillText('Port 2 (Out)', 3*w/4 + 10, h/3 - 10);
+  ctx.fillText(p2.toFixed(1) + ' dBm', 3*w/4 + 10, h/3 + 10);
+  
+  ctx.fillText('Port 3 (Cpl)', 3*w/4 + 10, 2*h/3 + 10);
+  ctx.fillText(p3.toFixed(1) + ' dBm', 3*w/4 + 10, 2*h/3 + 30);
+  
+  ctx.fillText('Port 4 (Iso)', w/4 - 60, 2*h/3 + 10);
+  ctx.fillText(p4.toFixed(1) + ' dBm', w/4 - 60, 2*h/3 + 30);
+
+  // Arrows
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.moveTo(w/4 - 20, h/3); ctx.lineTo(w/4, h/3 + 5); ctx.lineTo(w/4 - 20, h/3 + 10); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(3*w/4 + 20, h/3); ctx.lineTo(3*w/4, h/3 - 5); ctx.lineTo(3*w/4 + 20, h/3 - 10); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(3*w/4 + 20, 2*h/3); ctx.lineTo(3*w/4, 2*h/3 + 5); ctx.lineTo(3*w/4 + 20, 2*h/3 + 10); ctx.fill();
+}
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

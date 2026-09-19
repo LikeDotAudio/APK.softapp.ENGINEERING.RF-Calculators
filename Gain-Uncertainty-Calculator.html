@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gain Uncertainty Calculator</title>
+<style>
+:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --accent-rose: #f43f5e; --text-main: #f8fafc; --text-muted: #94a3b8; }
+body { margin: 0; padding: 20px; font-family: sans-serif; background: var(--bg-dark); color: var(--text-main); }
+.description-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; }
+.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+.control-group { margin-bottom: 20px; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.control-input { display: flex; gap: 10px; align-items: center; }
+input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+input[type="number"] { width: 90px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
+.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
+.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; }
+canvas { width: 100%; height: 100%; }
+.formula-section { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Gain Uncertainty Calculator</h1>
+<div class="description-box">Calculates the error limits (uncertainty) in a power measurement or gain calculation due to impedance mismatches between a source and load.</div>
+<div class="grid-split">
+  <div class="card">
+    <h3>Parameters</h3>
+    <div class="control-group">
+      <div class="control-header"><span>Source VSWR</span></div>
+      <div class="control-input">
+        <input type="range" id="vswrs-slider" min="1.0" max="10.0" step="0.01" value="1.5" oninput="sync('vswrs', this.value)">
+        <input type="number" id="vswrs-num" min="1.0" max="10.0" step="0.01" value="1.5" oninput="sync('vswrs', this.value)">
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-header"><span>Load VSWR</span></div>
+      <div class="control-input">
+        <input type="range" id="vswrl-slider" min="1.0" max="10.0" step="0.01" value="2.0" oninput="sync('vswrl', this.value)">
+        <input type="number" id="vswrl-num" min="1.0" max="10.0" step="0.01" value="2.0" oninput="sync('vswrl', this.value)">
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-cell"><div class="kpi-label">Max Error (dB)</div><div class="kpi-value" id="kpi-max"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">Min Error (dB)</div><div class="kpi-value" id="kpi-min"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">|&Gamma;s|</div><div class="kpi-value" id="kpi-gs"></div></div>
+      <div class="kpi-cell"><div class="kpi-label">|&Gamma;L|</div><div class="kpi-value" id="kpi-gl"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Uncertainty Limits</h3>
+    <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+  </div>
+</div>
+<div class="formula-section">
+  <h3>Formulas</h3>
+  <p><code>&Gamma; = (VSWR - 1) / (VSWR + 1)</code></p>
+  <p><code>U_max (dB) = 20 * log10(1 + |&Gamma;s| * |&Gamma;L|)</code></p>
+  <p><code>U_min (dB) = 20 * log10(1 - |&Gamma;s| * |&Gamma;L|)</code></p>
+</div>
+<script>
+function sync(id, val) {
+  document.getElementById(id + '-slider').value = val;
+  document.getElementById(id + '-num').value = val;
+  calculate();
+}
+function calculate() {
+  const vswrs = parseFloat(document.getElementById('vswrs-num').value);
+  const vswrl = parseFloat(document.getElementById('vswrl-num').value);
+  
+  const gs = (vswrs - 1) / (vswrs + 1);
+  const gl = (vswrl - 1) / (vswrl + 1);
+  
+  const mult = gs * gl;
+  const umax = 20 * Math.log10(1 + mult);
+  const umin = 20 * Math.log10(1 - mult);
+  
+  document.getElementById('kpi-gs').textContent = gs.toFixed(3);
+  document.getElementById('kpi-gl').textContent = gl.toFixed(3);
+  document.getElementById('kpi-max').textContent = '+' + umax.toFixed(3);
+  document.getElementById('kpi-min').textContent = umin.toFixed(3);
+  
+  drawCanvas(umax, umin);
+}
+function drawCanvas(umax, umin) {
+  const canvas = document.getElementById('vizCanvas');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2; canvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0,0,w,h);
+  
+  // Axes
+  ctx.strokeStyle = '#94a3b8'; ctx.beginPath();
+  ctx.moveTo(w/4, 10); ctx.lineTo(w/4, h-10); // y axis
+  ctx.moveTo(10, h/2); ctx.lineTo(w-10, h/2); // x axis
+  ctx.stroke();
+
+  // Box showing limits
+  // Map roughly -3dB to +3dB on Y axis
+  const maxAbs = Math.max(Math.abs(umax), Math.abs(umin), 0.5) * 1.5; 
+  const ymax = h/2 - (umax/maxAbs) * (h/2 - 20);
+  const ymin = h/2 - (umin/maxAbs) * (h/2 - 20);
+
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
+  ctx.fillRect(w/4 + 10, ymax, w/2, ymin - ymax);
+
+  ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(w/4+10, ymax); ctx.lineTo(3*w/4+10, ymax); ctx.stroke();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.beginPath(); ctx.moveTo(w/4+10, ymin); ctx.lineTo(3*w/4+10, ymin); ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc'; ctx.font = '14px sans-serif';
+  ctx.fillText('Max Error: +' + umax.toFixed(2) + ' dB', 3*w/4 + 20, ymax + 5);
+  ctx.fillText('Min Error: ' + umin.toFixed(2) + ' dB', 3*w/4 + 20, ymin + 5);
+  ctx.fillText('True Value', w/4 - 80, h/2 + 5);
+}
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

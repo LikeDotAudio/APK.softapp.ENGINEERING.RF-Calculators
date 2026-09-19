@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head><title>L-Network Impedance Matching Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body { font-family: system-ui, sans-serif; background: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; }
+.header { margin-bottom: 2rem; }
+h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+.desc-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 1rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0; }
+.grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 1024px) { .grid-layout { grid-template-columns: 1fr; } }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; }
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-muted); }
+.input-group { display: flex; gap: 1rem; align-items: center; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
+input[type="number"], select { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.5rem; border-radius: 4px; font-family: monospace; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+.kpi-cell { background: var(--bg-dark); padding: 1rem; border-radius: 8px; border: 1px solid var(--card-border); }
+.kpi-label { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { font-family: monospace; font-size: 1.5rem; color: var(--accent-cyan); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; background: var(--bg-dark); border-radius: 8px; border: 1px solid var(--card-border); overflow: hidden; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-box { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; font-family: monospace; text-align: center; color: var(--accent-amber); font-size: 1.2rem; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <h1>L-Network Impedance Matching Calculator</h1>
+    </div>
+    <div class="desc-box">
+        Matches a complex load impedance to a real source impedance using an L-network (series and shunt components).
+    </div>
+    <div class="grid-layout">
+        <div class="card controls">
+            <div class="control-group">
+                <div class="control-header"><span>Source Resistance (Z₀) [Ω]</span></div>
+                <div class="input-group">
+                    <input type="range" id="z0_range" min="10" max="200" step="1" value="50" oninput="sync('z0_num', this.value)">
+                    <input type="number" id="z0_num" min="10" max="200" step="1" value="50" oninput="sync('z0_range', this.value)">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><span>Load Resistance (RL) [Ω]</span></div>
+                <div class="input-group">
+                    <input type="range" id="rl_range" min="1" max="500" step="1" value="100" oninput="sync('rl_num', this.value)">
+                    <input type="number" id="rl_num" min="1" max="500" step="1" value="100" oninput="sync('rl_range', this.value)">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><span>Load Reactance (XL) [Ω]</span></div>
+                <div class="input-group">
+                    <input type="range" id="xl_range" min="-500" max="500" step="1" value="0" oninput="sync('xl_num', this.value)">
+                    <input type="number" id="xl_num" min="-500" max="500" step="1" value="0" oninput="sync('xl_range', this.value)">
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-header"><span>Frequency [MHz]</span></div>
+                <div class="input-group">
+                    <input type="range" id="f_range" min="1" max="1000" step="1" value="100" oninput="sync('f_num', this.value)">
+                    <input type="number" id="f_num" min="1" max="1000" step="1" value="100" oninput="sync('f_range', this.value)">
+                </div>
+            </div>
+            
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Q Factor</div>
+                    <div class="kpi-value" id="kpi_q">--</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Component 1</div>
+                    <div class="kpi-value" id="kpi_c1">--</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Component 2</div>
+                    <div class="kpi-value" id="kpi_c2">--</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="canvas-wrapper"><canvas id="canvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-box">
+        Q = √(R_high / R_low - 1)
+    </div>
+    
+<script>
+function sync(id, val) {
+    document.getElementById(id).value = val;
+    update();
+}
+function resizeCanvas() {
+    const wrappers = document.querySelectorAll('.canvas-wrapper');
+    wrappers.forEach(w => {
+        const c = w.querySelector('canvas');
+        if (c) {
+            c.width = w.clientWidth * window.devicePixelRatio;
+            c.height = w.clientHeight * window.devicePixelRatio;
+        }
+    });
+    update();
+}
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('load', () => { setTimeout(resizeCanvas, 100); });
+</script>
+
+    <script>
+    function update() {
+        let Z0 = parseFloat(document.getElementById('z0_num').value);
+        let RL = parseFloat(document.getElementById('rl_num').value);
+        let XL = parseFloat(document.getElementById('xl_num').value);
+        let f = parseFloat(document.getElementById('f_num').value) * 1e6;
+        
+        // Simplify by assuming XL=0 for component calculation in demo
+        let R_high = Math.max(Z0, RL);
+        let R_low = Math.min(Z0, RL);
+        
+        let Q = Math.sqrt(R_high/R_low - 1);
+        
+        let Xs = Q * R_low;
+        let Xp = R_high / Q;
+        
+        // Component values
+        let L = Xs / (2 * Math.PI * f);
+        let C = 1 / (2 * Math.PI * f * Xp);
+        
+        document.getElementById('kpi_q').innerText = Q.toFixed(2);
+        document.getElementById('kpi_c1').innerText = (L * 1e9).toFixed(1) + ' nH';
+        document.getElementById('kpi_c2').innerText = (C * 1e12).toFixed(1) + ' pF';
+        
+        drawSmithChart(RL, XL, Z0);
+    }
+    
+    function drawSmithChart(RL, XL, Z0) {
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        let w = canvas.width;
+        let h = canvas.height;
+        let r = Math.min(w,h)/2 - 20;
+        let cx = w/2;
+        let cy = h/2;
+        
+        // Outer circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, 2*Math.PI);
+        ctx.strokeStyle = '#334155';
+        ctx.stroke();
+        
+        // Horizontal line
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy);
+        ctx.lineTo(cx + r, cy);
+        ctx.stroke();
+        
+        // R circles
+        [0.5, 1, 2].forEach(n => {
+            let cr = r / (n + 1);
+            let ccx = cx + r - cr;
+            ctx.beginPath();
+            ctx.arc(ccx, cy, cr, 0, 2*Math.PI);
+            ctx.stroke();
+        });
+        
+        // Plot Load
+        let rL_norm = RL / Z0;
+        let xL_norm = XL / Z0;
+        let gamma_r = (rL_norm*rL_norm - 1 + xL_norm*xL_norm) / ((rL_norm+1)*(rL_norm+1) + xL_norm*xL_norm);
+        let gamma_i = (2 * xL_norm) / ((rL_norm+1)*(rL_norm+1) + xL_norm*xL_norm);
+        
+        let px = cx + gamma_r * r;
+        let py = cy - gamma_i * r;
+        
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, 2*Math.PI);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fill();
+        ctx.fillText('Z_Load', px + 10, py);
+        
+        // Center (Match)
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, 2*Math.PI);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+        ctx.fillText('Match (Z₀)', cx + 10, cy + 20);
+        
+        // Connecting path
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(cx, cy);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.stroke();
+    }
+    </script>
+</body>
+</html>

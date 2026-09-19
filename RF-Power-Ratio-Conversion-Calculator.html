@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RF Power Ratio Conversion Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  margin: 0;
+  padding: 2rem;
+  line-height: 1.5;
+}
+.header h1 { margin-top: 0; color: var(--accent-blue); }
+.description-box {
+  border-left: 4px solid var(--accent-blue);
+  background-color: var(--card-bg);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 768px) {
+  .grid-container { grid-template-columns: 1fr; }
+}
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+.input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+input[type="range"] {
+  flex-grow: 1;
+  accent-color: var(--accent-cyan);
+}
+input[type="number"] {
+  width: 100px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.kpi-cell {
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+.kpi-label { color: var(--text-muted); font-size: 0.875rem; }
+.kpi-value {
+  font-family: monospace;
+  font-size: 1.25rem;
+  color: var(--accent-emerald);
+  margin-top: 0.5rem;
+}
+.canvas-wrapper {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.formula-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  font-family: monospace;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--accent-amber);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>RF Power Ratio Conversion Calculator</h1>
+</div>
+
+<div class="description-box">
+  <p>Converts between Decibels (dB), Linear Power Ratio, Voltage Ratio, and Percentage. Decibels represent the logarithmic ratio of two power or voltage levels.</p>
+</div>
+
+<div class="grid-container">
+  <div class="card">
+    <div class="control-group">
+      <div class="control-header">
+        <label>Ratio in Decibels (dB)</label>
+      </div>
+      <div class="input-row">
+        <input type="range" id="db-slider" min="-60" max="60" step="1" value="3">
+        <input type="number" id="db-input" min="-60" max="60" step="1" value="3">
+      </div>
+    </div>
+    
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-label">Power Ratio (P2/P1)</div>
+        <div class="kpi-value" id="p-out">1.995</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Voltage Ratio (V2/V1)</div>
+        <div class="kpi-value" id="v-out">1.413</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Power %</div>
+        <div class="kpi-value" id="pct-out">199.5%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrapper">
+      <canvas id="viz"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="formula-section">
+  dB = 10 &times; log<sub>10</sub>(P<sub>2</sub>/P<sub>1</sub>) = 20 &times; log<sub>10</sub>(V<sub>2</sub>/V<sub>1</sub>)
+</div>
+
+<script>
+const dbSlider = document.getElementById('db-slider');
+const dbInput = document.getElementById('db-input');
+
+const pOut = document.getElementById('p-out');
+const vOut = document.getElementById('v-out');
+const pctOut = document.getElementById('pct-out');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+
+function setupSync(slider, input) {
+  slider.addEventListener('input', () => { input.value = slider.value; calculate(); });
+  input.addEventListener('input', () => { slider.value = input.value; calculate(); });
+}
+
+setupSync(dbSlider, dbInput);
+
+function calculate() {
+  const db = parseFloat(dbInput.value) || 0;
+  
+  const pRatio = Math.pow(10, db / 10);
+  const vRatio = Math.pow(10, db / 20);
+  const pct = pRatio * 100;
+  
+  pOut.textContent = pRatio.toPrecision(4);
+  vOut.textContent = vRatio.toPrecision(4);
+  pctOut.textContent = pct.toPrecision(4) + '%';
+  
+  drawPlot(pRatio, vRatio);
+}
+
+function drawPlot(pRatio, vRatio) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  
+  ctx.clearRect(0, 0, width, height);
+  
+  const padding = 50;
+  const barWidth = 60;
+  
+  // Scale
+  let maxRatio = Math.max(1, pRatio, vRatio) * 1.2;
+  // If it's very small, scale appropriately
+  if(maxRatio < 2) maxRatio = 2;
+  
+  // Draw base level (1.0)
+  const baseY = height - padding - (1 / maxRatio) * (height - 2*padding);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(padding, baseY);
+  ctx.lineTo(width - padding, baseY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('Reference (1.0)', width - padding - 80, baseY - 5);
+  
+  // Draw P bar
+  const pHeight = (pRatio / maxRatio) * (height - 2*padding);
+  const pX = width / 3 - barWidth / 2;
+  const pY = height - padding - pHeight;
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(pX, pY, barWidth, pHeight);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('Power', pX + 15, height - padding + 20);
+  ctx.fillText(pRatio.toFixed(2), pX + 15, pY - 10);
+  
+  // Draw V bar
+  const vHeight = (vRatio / maxRatio) * (height - 2*padding);
+  const vX = 2 * width / 3 - barWidth / 2;
+  const vY = height - padding - vHeight;
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(vX, vY, barWidth, vHeight);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('Voltage', vX + 10, height - padding + 20);
+  ctx.fillText(vRatio.toFixed(2), vX + 15, vY - 10);
+}
+
+window.addEventListener('resize', calculate);
+calculate();
+</script>
+</body>
+</html>

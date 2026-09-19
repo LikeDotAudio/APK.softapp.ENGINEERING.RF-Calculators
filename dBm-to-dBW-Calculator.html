@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dBm to dBW Calculator</title>
+    <style>
+        :root {
+          --bg-dark: #0f172a;
+          --card-bg: #1e293b;
+          --card-border: #334155;
+          --accent-blue: #38bdf8;
+          --accent-cyan: #22d3ee;
+          --accent-amber: #f59e0b;
+          --accent-rose: #f43f5e;
+          --accent-emerald: #10b981;
+          --text-main: #f8fafc;
+          --text-muted: #94a3b8;
+        }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
+        .header h1 { color: var(--accent-blue); margin-top:0;}
+        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
+        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .control-input-group { display: flex; gap: 1rem; }
+        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
+        input[type="number"] { width: 80px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
+        .canvas-wrapper { width: 100%; height: 300px; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>dBm to dBW Calculator</h1>
+        <p>Convert power in dBm (referenced to 1 mW) to dBW (referenced to 1 W).</p>
+    </div>
+    <div class="description-box">
+        Since 1 Watt is equal to 1000 milliwatts, the relationship between dBW and dBm is simply a constant offset of 30 dB.
+    </div>
+    <div class="grid-split">
+        <div class="card">
+            <h3>Parameters</h3>
+            <div class="control-group">
+                <div class="control-header"><label>Power (dBm)</label></div>
+                <div class="control-input-group">
+                    <input type="range" id="dbm-slider" min="-60" max="70" step="1" value="0">
+                    <input type="number" id="dbm-input" min="-60" max="70" step="1" value="0">
+                </div>
+            </div>
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">dBW</div>
+                    <div class="kpi-value" id="out-dbw">-30.00</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Watts (W)</div>
+                    <div class="kpi-value" id="out-w">0.001</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">kW</div>
+                    <div class="kpi-value" id="out-kw">0.000</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Power Scale Comparison</h3>
+            <div class="canvas-wrapper"><canvas id="vizCanvas"></canvas></div>
+        </div>
+    </div>
+    <div class="formula-section">dBW = dBm - 30</div>
+    <script>
+        const s = document.getElementById('dbm-slider'), i = document.getElementById('dbm-input');
+        const oDbw = document.getElementById('out-dbw'), oW = document.getElementById('out-w'), oKw = document.getElementById('out-kw');
+        const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
+        function sync(src, tgt) { tgt.value = src.value; update(); }
+        s.addEventListener('input', () => sync(s, i)); i.addEventListener('input', () => sync(i, s));
+        function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }
+        window.addEventListener('resize', resize);
+        function update() {
+            const dbm = parseFloat(i.value);
+            const dbw = dbm - 30;
+            const w = Math.pow(10, dbw / 10);
+            oDbw.textContent = dbw.toFixed(2);
+            oW.textContent = w < 0.01 ? w.toExponential(2) : w.toFixed(3);
+            oKw.textContent = (w / 1000).toFixed(4);
+            draw(dbm, dbw, w);
+        }
+        function draw(dbm, dbw, w) {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            const cx = canvas.width/2, cy = canvas.height/2;
+            const rMax = Math.min(cx, cy) - 20;
+            // Draw circle representing power log scale
+            ctx.beginPath();
+            ctx.arc(cx, cy, rMax, Math.PI, 2*Math.PI);
+            ctx.lineWidth = 10; ctx.strokeStyle = '#334155'; ctx.stroke();
+            
+            const minDbm = -60, maxDbm = 70;
+            let ang = Math.PI + (dbm - minDbm)/(maxDbm - minDbm) * Math.PI;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rMax, Math.PI, ang);
+            ctx.strokeStyle = '#38bdf8'; ctx.stroke();
+            
+            ctx.fillStyle = '#f8fafc'; ctx.font = '24px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(dbm + ' dBm', cx, cy - 20);
+            ctx.font = '18px monospace'; ctx.fillStyle = '#22d3ee';
+            ctx.fillText(dbw + ' dBW', cx, cy + 10);
+            
+            ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+            ctx.fillText('-60 dBm', cx - rMax, cy + 20);
+            ctx.fillText('+70 dBm', cx + rMax, cy + 20);
+        }
+        resize();
+    </script>
+</body>
+</html>

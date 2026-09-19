@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimum Detectable Signal Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-cyan); margin: 0 0 0.5rem 0; }
+        .description-box {
+            border-left: 4px solid var(--accent-blue);
+            background-color: var(--card-bg);
+            padding: 1rem; margin-bottom: 2rem; border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 1.5rem; }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+        .input-row { display: flex; gap: 1rem; align-items: center; }
+        input[type="range"] { flex: 1; accent-color: var(--accent-blue); }
+        input[type="number"] { width: 100px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.25rem 0.5rem; border-radius: 0.25rem; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
+        .kpi-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-emerald); }
+        .canvas-wrapper { width: 100%; aspect-ratio: 16/9; background: var(--bg-dark); border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section { margin-top: 2rem; background: var(--card-bg); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; }
+        .formula-section code { color: var(--accent-amber); font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Minimum Detectable Signal Calculator</h1>
+    <p>Calculate the MDS based on thermal noise floor, bandwidth, noise figure, and required SNR.</p>
+</div>
+
+<div class="description-box">
+    <p>MDS (Minimum Detectable Signal) represents the lowest signal level that a receiver can detect. It is determined by the thermal noise floor (-174 dBm/Hz at room temperature), the receiver's bandwidth, its Noise Figure (NF), and the minimum required Signal-to-Noise Ratio (SNR).</p>
+</div>
+
+<div class="grid-split">
+    <div class="card controls">
+        <h3>Receiver Parameters</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <label>Bandwidth (Hz)</label>
+                <span id="bwVal">1000000</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="bwRange" min="1" max="100000000" step="100" value="1000000" oninput="sync('bw', this.value)">
+                <input type="number" id="bwNum" min="1" max="100000000" step="100" value="1000000" oninput="sync('bw', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Noise Figure (NF) [dB]</label>
+                <span id="nfVal">5</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="nfRange" min="0" max="20" step="0.1" value="5" oninput="sync('nf', this.value)">
+                <input type="number" id="nfNum" min="0" max="20" step="0.1" value="5" oninput="sync('nf', this.value)">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label>Minimum SNR [dB]</label>
+                <span id="snrVal">10</span>
+            </div>
+            <div class="input-row">
+                <input type="range" id="snrRange" min="0" max="20" step="0.1" value="10" oninput="sync('snr', this.value)">
+                <input type="number" id="snrNum" min="0" max="20" step="0.1" value="10" oninput="sync('snr', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div class="card visualization">
+        <div class="kpi-grid">
+            <div class="kpi-cell">
+                <div class="kpi-label">Thermal Noise Floor</div>
+                <div class="kpi-value" id="kpiNoiseFloor">-114.0 dBm</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">MDS [dBm]</div>
+                <div class="kpi-value" id="kpiMdsDbm">-99.0 dBm</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">MDS [µV] (50Ω)</div>
+                <div class="kpi-value" id="kpiMdsUv">2.51 µV</div>
+            </div>
+        </div>
+
+        <h3>Noise Floor Diagram</h3>
+        <div class="canvas-wrapper">
+            <canvas id="plot"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="formula-section">
+    <p><strong>MDS Formula:</strong> <code>MDS (dBm) = -174 + 10 * log10(BW) + NF + SNR_min</code></p>
+    <p><strong>Voltage Conversion (50Ω):</strong> <code>V (µV) = 10^6 * √(50 * 10^((MDS_dBm - 30)/10))</code></p>
+</div>
+
+<script>
+function sync(id, val) {
+    document.getElementById(id + 'Range').value = val;
+    document.getElementById(id + 'Num').value = val;
+    document.getElementById(id + 'Val').innerText = Number(val).toLocaleString();
+    update();
+}
+
+function update() {
+    const bw = parseFloat(document.getElementById('bwNum').value);
+    const nf = parseFloat(document.getElementById('nfNum').value);
+    const snr = parseFloat(document.getElementById('snrNum').value);
+
+    const noiseFloor = -174 + 10 * Math.log10(bw);
+    const mds = noiseFloor + nf + snr;
+    
+    // Voltage in 50 ohms
+    // P(Watts) = 10^((mds-30)/10)
+    // V = sqrt(P * 50)
+    const pWatts = Math.pow(10, (mds - 30) / 10);
+    const vUv = Math.sqrt(pWatts * 50) * 1e6;
+
+    document.getElementById('kpiNoiseFloor').innerText = noiseFloor.toFixed(1) + ' dBm';
+    document.getElementById('kpiMdsDbm').innerText = mds.toFixed(1) + ' dBm';
+    document.getElementById('kpiMdsUv').innerText = vUv.toFixed(2) + ' µV';
+
+    drawPlot(noiseFloor, nf, snr, mds);
+}
+
+function drawPlot(nf_floor, nf, snr, mds) {
+    const canvas = document.getElementById('plot');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.offsetWidth;
+    const h = canvas.height = canvas.offsetHeight;
+
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw Background Grid
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    for(let i=1; i<10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, h*i/10);
+        ctx.lineTo(w, h*i/10);
+        ctx.stroke();
+    }
+
+    // Scale mapping for dBm: say -180 to -50
+    const minDb = -180;
+    const maxDb = -50;
+    const dbToY = (db) => h - ((db - minDb) / (maxDb - minDb)) * h;
+
+    const yFloor = dbToY(nf_floor);
+    const yNf = dbToY(nf_floor + nf);
+    const yMds = dbToY(mds);
+
+    // Thermal Floor Block
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(w*0.2, yFloor, w*0.6, h - yFloor);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w*0.2, yFloor, w*0.6, h - yFloor);
+    
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Thermal Floor: ' + nf_floor.toFixed(1) + ' dBm', w*0.25, yFloor + 20);
+
+    // Receiver Noise Block
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.2)'; // amber
+    ctx.fillRect(w*0.2, yNf, w*0.6, yFloor - yNf);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeRect(w*0.2, yNf, w*0.6, yFloor - yNf);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText('Receiver Noise (NF: ' + nf + ' dB)', w*0.25, yNf + 20);
+
+    // SNR Block
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.2)'; // cyan
+    ctx.fillRect(w*0.2, yMds, w*0.6, yNf - yMds);
+    ctx.strokeStyle = '#22d3ee';
+    ctx.strokeRect(w*0.2, yMds, w*0.6, yNf - yMds);
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillText('Req SNR (' + snr + ' dB)', w*0.25, yMds + 20);
+
+    // MDS Line
+    ctx.beginPath();
+    ctx.strokeStyle = '#10b981'; // emerald
+    ctx.setLineDash([5, 5]);
+    ctx.moveTo(0, yMds);
+    ctx.lineTo(w, yMds);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#10b981';
+    ctx.fillText('MDS: ' + mds.toFixed(1) + ' dBm', 10, yMds - 10);
+    
+    // Axis Scale
+    ctx.fillStyle = '#94a3b8';
+    for(let db=minDb; db<=maxDb; db+=20) {
+        ctx.fillText(db + ' dBm', w - 50, dbToY(db) + 5);
+    }
+}
+
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>

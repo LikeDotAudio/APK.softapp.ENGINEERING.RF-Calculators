@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helical Antenna Design Calculator</title>
+<style>
+:root {
+  --bg-dark: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+*, *:before, *:after {
+  box-sizing: inherit;
+}
+.container { max-width: 1200px; margin: 0 auto; }
+.header { margin-bottom: 2rem; }
+.header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
+.header p { margin: 0; color: var(--text-muted); }
+.desc-box {
+  background: rgba(56, 189, 248, 0.1);
+  border-left: 4px solid var(--accent-blue);
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  line-height: 1.5;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+.control-group { margin-bottom: 1.5rem; }
+.control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+.control-header label { font-weight: 500; color: var(--text-main); }
+.control-input-wrapper { display: flex; align-items: center; gap: 1rem; }
+input[type="range"] { flex: 1; accent-color: var(--accent-cyan); cursor: pointer; }
+input[type="number"] {
+  width: 100px;
+  background: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  font-family: monospace;
+}
+input[type="number"]:focus { outline: none; border-color: var(--accent-blue); }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-top: auto; padding-top: 1.5rem; }
+.kpi-cell {
+  background: var(--bg-dark);
+  border: 1px solid var(--card-border);
+  padding: 1rem;
+  border-radius: 0.5rem;
+  text-align: center;
+}
+.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); font-weight: bold; }
+.canvas-wrapper { width: 100%; flex: 1; min-height: 400px; background: var(--bg-dark); border-radius: 0.5rem; border: 1px solid var(--card-border); overflow: hidden; position: relative; }
+canvas { width: 100%; height: 100%; display: block; }
+.formula-section { margin-top: 2rem; background: var(--card-bg); padding: 1.5rem; border-radius: 0.5rem; border: 1px solid var(--card-border); font-family: monospace; text-align: center; color: var(--accent-amber); font-size: 1.25rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Helical Antenna Design Calculator</h1>
+    <p>Axial mode helical antenna parameters</p>
+  </div>
+  <div class="desc-box">Calculates dimensions and gain for an axial mode helical antenna. Best performance is around C≈λ and S≈0.23λ.</div>
+  <div class="grid">
+    <div class="controls-card card">
+      
+        <div class="control-group">
+          <div class="control-header">
+            <label for="freq_range">Frequency [MHz]</label>
+          </div>
+          <div class="control-input-wrapper">
+            <input type="range" id="freq_range" min="100" max="10000" step="10" value="2400" oninput="sync('freq', this.value); calculate();">
+            <input type="number" id="freq_num" min="100" max="10000" step="10" value="2400" oninput="sync('freq', this.value); calculate();">
+          </div>
+        </div>
+        
+        <div class="control-group">
+          <div class="control-header">
+            <label for="turns_range">Number of Turns (N)</label>
+          </div>
+          <div class="control-input-wrapper">
+            <input type="range" id="turns_range" min="3" max="20" step="1" value="10" oninput="sync('turns', this.value); calculate();">
+            <input type="number" id="turns_num" min="3" max="20" step="1" value="10" oninput="sync('turns', this.value); calculate();">
+          </div>
+        </div>
+        
+      <div class="kpi-grid">
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Diameter (D)</div>
+          <div class="kpi-value"><span id="diam_val">0</span> cm</div>
+        </div>
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Turn Spacing (S)</div>
+          <div class="kpi-value"><span id="spacing_val">0</span> cm</div>
+        </div>
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Total Length</div>
+          <div class="kpi-value"><span id="length_val">0</span> cm</div>
+        </div>
+        
+        <div class="kpi-cell">
+          <div class="kpi-label">Gain</div>
+          <div class="kpi-value"><span id="gain_val">0</span> dBi</div>
+        </div>
+        
+      </div>
+    </div>
+    <div class="visualization-card card">
+      <div class="canvas-wrapper">
+        <canvas id="vizCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="formula-section">
+    G = 10.8 + 10log(C²NS/λ³), C≈λ, S≈0.23λ
+  </div>
+</div>
+<script>
+
+    function sync(id, value) {
+        document.getElementById(id + '_range').value = value;
+        document.getElementById(id + '_num').value = value;
+    }
+    window.onload = function() {
+        calculate();
+        window.addEventListener('resize', calculate);
+    };
+    
+function calculate() {
+    const f = parseFloat(document.getElementById('freq_num').value);
+    const N = parseFloat(document.getElementById('turns_num').value);
+    const lambda = 299792458 / (f * 1e6); // m
+    const C = lambda;
+    const D = C / Math.PI; // m
+    const S = 0.23 * lambda; // m
+    const L = N * S; // m
+    const gain_ratio = 15 * Math.pow(C/lambda, 2) * N * (S/lambda);
+    const gain_dbi = 10 * Math.log10(gain_ratio);
+    
+    document.getElementById('diam_val').innerText = (D * 100).toFixed(2);
+    document.getElementById('spacing_val').innerText = (S * 100).toFixed(2);
+    document.getElementById('length_val').innerText = (L * 100).toFixed(2);
+    document.getElementById('gain_val').innerText = gain_dbi.toFixed(2);
+    draw(N);
+}
+function draw(N) {
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    const startX = 100;
+    const amplitude = 40;
+    const dx = (w - 200) / (N * Math.PI * 2);
+    
+    for(let t = 0; t <= N * Math.PI * 2; t += 0.1) {
+        let x = startX + t * dx;
+        let y = h/2 + Math.sin(t) * amplitude;
+        if(t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(startX - 20, h/2 - 60, 10, 120);
+    
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '14px monospace';
+    ctx.fillText(`N = ${N} turns`, w/2 - 40, h/2 + 80);
+}
+
+</script>
+</body>
+</html>

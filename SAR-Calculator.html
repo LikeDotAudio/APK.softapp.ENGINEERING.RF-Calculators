@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAR Calculator</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-cyan: #22d3ee;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-emerald: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        .header { margin-bottom: 2rem; }
+        .header h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+        .description {
+            border-left: 4px solid var(--accent-blue);
+            background: var(--card-bg);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+        .control-input {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-cyan);
+        }
+        input[type="number"] {
+            width: 80px;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-cell {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+        }
+        .kpi-value {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--accent-emerald);
+            font-family: monospace;
+        }
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; display: block; }
+        .formula-section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-family: monospace;
+            color: var(--accent-amber);
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>SAR Calculator</h1>
+        <p>Specific Absorption Rate computation for RF exposure.</p>
+    </div>
+
+    <div class="description">
+        <p>Specific Absorption Rate (SAR) measures the rate at which energy is absorbed by the human body when exposed to a radio frequency (RF) electromagnetic field.</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="control-group">
+                <div class="control-header">
+                    <span>E-field (E) [V/m]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="e-slider" min="1" max="300" step="1" value="50">
+                    <input type="number" id="e-input" min="1" max="300" step="1" value="50">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Tissue Conductivity (σ) [S/m]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="s-slider" min="0.1" max="2.0" step="0.1" value="1.0">
+                    <input type="number" id="s-input" min="0.1" max="2.0" step="0.1" value="1.0">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-header">
+                    <span>Tissue Density (ρ) [kg/m³]</span>
+                </div>
+                <div class="control-input">
+                    <input type="range" id="d-slider" min="900" max="1100" step="10" value="1000">
+                    <input type="number" id="d-input" min="900" max="1100" step="10" value="1000">
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-cell">
+                    <div class="kpi-label">SAR</div>
+                    <div class="kpi-value" id="kpi-sar">--- W/kg</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">FCC Status (1.6)</div>
+                    <div class="kpi-value" id="kpi-fcc">---</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">ICNIRP Status (2.0)</div>
+                    <div class="kpi-value" id="kpi-icnirp">---</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="canvas-wrapper">
+                <canvas id="viz-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="formula-section">
+        SAR = (σ × |E|²) / ρ<br>
+    </div>
+
+    <script>
+        const eSlider = document.getElementById('e-slider');
+        const eInput = document.getElementById('e-input');
+        const sSlider = document.getElementById('s-slider');
+        const sInput = document.getElementById('s-input');
+        const dSlider = document.getElementById('d-slider');
+        const dInput = document.getElementById('d-input');
+        
+        const kpiSar = document.getElementById('kpi-sar');
+        const kpiFcc = document.getElementById('kpi-fcc');
+        const kpiIcnirp = document.getElementById('kpi-icnirp');
+        
+        const canvas = document.getElementById('viz-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function sync(source, target) {
+            target.value = source.value;
+            update();
+        }
+
+        [ [eSlider, eInput], [sSlider, sInput], [dSlider, dInput] ].forEach(([slider, input]) => {
+            slider.oninput = () => sync(slider, input);
+            input.oninput = () => sync(input, slider);
+        });
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function update() {
+            const e = parseFloat(eInput.value);
+            const s = parseFloat(sInput.value);
+            const d = parseFloat(dInput.value);
+            
+            const sar = (s * e * e) / d;
+            
+            kpiSar.textContent = sar.toFixed(3) + ' W/kg';
+            
+            if (sar <= 1.6) {
+                kpiFcc.textContent = 'PASS';
+                kpiFcc.style.color = 'var(--accent-emerald)';
+            } else {
+                kpiFcc.textContent = 'FAIL';
+                kpiFcc.style.color = 'var(--accent-rose)';
+            }
+            
+            if (sar <= 2.0) {
+                kpiIcnirp.textContent = 'PASS';
+                kpiIcnirp.style.color = 'var(--accent-emerald)';
+            } else {
+                kpiIcnirp.textContent = 'FAIL';
+                kpiIcnirp.style.color = 'var(--accent-rose)';
+            }
+            
+            draw(e, s, d, sar);
+        }
+
+        function draw(e, s, d, sar) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const pad = 40;
+            const pw = w - 2*pad;
+            const ph = h - 2*pad;
+
+            // Axes
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pad, pad); ctx.lineTo(pad, h - pad);
+            ctx.lineTo(w - pad, h - pad);
+            ctx.stroke();
+
+            // Limits
+            const maxSar = 5;
+            const getY = (val) => h - pad - (val / maxSar) * ph;
+            
+            ctx.setLineDash([5, 5]);
+            
+            // FCC
+            const fccY = getY(1.6);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.beginPath(); ctx.moveTo(pad, fccY); ctx.lineTo(w - pad, fccY); ctx.stroke();
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillText('FCC 1.6', w - pad - 40, fccY - 5);
+            
+            // ICNIRP
+            const icnirpY = getY(2.0);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.beginPath(); ctx.moveTo(pad, icnirpY); ctx.lineTo(w - pad, icnirpY); ctx.stroke();
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillText('ICNIRP 2.0', w - pad - 55, icnirpY - 5);
+            
+            ctx.setLineDash([]);
+
+            // Draw curve for current σ and ρ over E range (0 to 300)
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for(let ex = 0; ex <= 300; ex+=5) {
+                const sx = (s * ex * ex) / d;
+                const px = pad + (ex / 300) * pw;
+                const py = getY(sx);
+                if (ex === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, Math.max(pad, py));
+            }
+            ctx.stroke();
+
+            // Draw dot
+            const currX = pad + (e / 300) * pw;
+            const currY = getY(sar);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(currX, currY, 5, 0, 2*Math.PI); ctx.fill();
+            
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText('E-field (V/m)', w/2, h - 10);
+            
+            ctx.save();
+            ctx.translate(15, h/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText('SAR (W/kg)', 0, 0);
+            ctx.restore();
+        }
+
+        setTimeout(() => {
+            resizeCanvas();
+            update();
+        }, 100);
+    </script>
+</body>
+</html>
