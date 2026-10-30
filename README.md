@@ -1,4 +1,12 @@
-# RF Engineering Calculators
+# ENGINEERING.RF-Calculators
 
-A standalone Softapp containing over 120 interactive HTML calculators for RF engineering, broadcast, antennas, transmission lines, and more.
-Entry point is `index.html`.
+123 self-contained HTML calculators for RF, microwave and broadcast engineering (antennas,
+microstrip and waveguide, coax, VSWR and impedance, attenuators, radar, propagation, unit
+conversion), opened from `index.html`, with 64 Markdown write-ups of the theory beside them. The
+pages need no server, no network and no install.
+
+- [Principles](Documentation/🏛Philosophy/PRINCIPLES.md) — the rules it keeps, and where it breaks them.
+- [Architecture](Documentation/🧩Manual and Artifacts/ARCHITECTURE.md) — how it is opened, its parts, and what a page does with an input.
+- [Delivery](Documentation/🌍Publishing/DELIVERY.md) — the repository, what the images carry, and where it lands.
+
+Remote: https://github.com/LikeDotAudio/APK.softapp.ENGINEERING.RF-Calculators
