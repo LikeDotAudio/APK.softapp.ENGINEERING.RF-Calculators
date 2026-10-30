@@ -31,6 +31,6 @@ needs a server. Each page works alone and can be bookmarked.
 4. **Draw.** `draw(ctx, w, h, state, result)` redraws the canvas (a standing-wave envelope, a
    curve with the current point, a network sketch).
 5. **Regenerate (developer only).** `python3 generate_calculators.py` fills the template for the
-   nine pages it defines and writes them to `base_dir`.
+   nine pages it defines and writes them beside itself (`base_dir` is the script's own folder).
 
 No page reads or writes the bus, calls an HTTP endpoint, stores anything or fetches a file.

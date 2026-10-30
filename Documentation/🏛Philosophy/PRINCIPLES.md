@@ -28,9 +28,6 @@ of the theory behind them, and a Python script that generated the first nine pag
 
 ## Where it breaks them
 
-- `generate_calculators.py:4` writes to a hard-coded absolute path,
-  `/home/anthony/Documents/GitProjects/APK.audio/APK:PODS/POD:APK_THICK/APK:plugin:RF Engineering/`,
-  which no longer exists. Running the script fails, or would write outside this repository.
 - The generator holds only 9 of the 123 pages (`generate_calculators.py:231`, ending
   `generate_calculators.py:728`) and prints a hard-coded "Generated 9 calculators"
   (`generate_calculators.py:742`). The other 114 pages are hand-written copies of the same layout,

@@ -1,7 +1,10 @@
 import os
 import json
 
-base_dir = "/home/anthony/Documents/GitProjects/APK.audio/APK:PODS/POD:APK_THICK/APK:plugin:RF Engineering/"
+# The pages are written beside this script, wherever the checkout is. The old
+# absolute path (APK:PODS/POD:APK_THICK/APK:plugin:RF Engineering/) no longer
+# exists, so the generator wrote into nothing.
+base_dir = os.path.dirname(os.path.abspath(__file__))
 
 template = """<!DOCTYPE html>
 <html lang="en">
