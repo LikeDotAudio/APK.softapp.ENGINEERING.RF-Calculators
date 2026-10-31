@@ -4,27 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Frequency to Wavelength Calculator</title>
-    <style>
-        :root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
-        body { font-family: system-ui, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 2rem; line-height: 1.5; }
-        .header h1 { color: var(--accent-blue); margin-top:0;}
-        .description-box { border-left: 4px solid var(--accent-blue); background-color: var(--card-bg); padding: 1rem; margin-bottom: 2rem; }
-        .grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; }
-        @media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
-        .card { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; border-radius: 0.5rem; }
-        .control-group { margin-bottom: 1.5rem; }
-        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
-        .control-input-group { display: flex; gap: 1rem; }
-        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
-        input[type="number"] { width: 100px; background-color: var(--bg-dark); border: 1px solid var(--card-border); color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem;}
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
-        .kpi-cell { background-color: var(--bg-dark); border: 1px solid var(--card-border); padding: 1rem; border-radius: 0.5rem; text-align: center; }
-        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
-        .kpi-value { color: var(--accent-cyan); font-family: monospace; font-size: 1.25rem; }
-        .canvas-wrapper { width: 100%; height: 300px; }
-        canvas { width: 100%; height: 100%; display: block; }
-        .formula-section { background-color: var(--card-bg); border: 1px solid var(--card-border); padding: 1.5rem; text-align: center; font-family: monospace; font-size: 1.125rem; border-radius: 0.5rem; }
-    </style>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
+<style>
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex-grow: 1; }
+input[type="number"] { width: 100px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.canvas-wrapper { width: 100%; height: 300px; }
+</style>
 </head>
 <body>
     <div class="header">
@@ -65,11 +53,14 @@
         </div>
     </div>
     <div class="formula-section">&lambda; = c / f</div>
-    <script>
+    <!-- calc:notes --><p class="calc-notes"><a href="Frequency-to-Wavelength-Calculator.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
+<script>
         const s = document.getElementById('f-slider'), i = document.getElementById('f-input');
         const oHz = document.getElementById('out-hz'), oM = document.getElementById('out-m'), oBand = document.getElementById('out-band');
         const canvas = document.getElementById('vizCanvas'), ctx = canvas.getContext('2d');
-        const C = 299792458;
+        const C = RF.C;
         function sync(src, tgt) { tgt.value = src.value; update(); }
         s.addEventListener('input', () => sync(s, i)); i.addEventListener('input', () => sync(i, s));
         function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; update(); }

@@ -1,0 +1,10 @@
+{
+  "name": "rf-calculators",
+  "private": true,
+  "version": "1.1.0",
+  "description": "ENGINEERING.RF-Calculators — 123 static RF / microwave / broadcast calculators on one shared shell (shared/calc.css, rf.js, calc.js). No build for the pages; tools/build_index.py writes index.html.",
+  "license": "MIT",
+  "scripts": {
+    "test": "python3 tools/build_index.py --check && node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,170 @@
+{
+ "$comment": "The Launch Pad of this suite: which category each calculator is filed under. tools/build_index.py writes index.html from this and from each page's <title>; a page on disk that is not filed here fails its --check (npm test).",
+ "title": "RF Engineering Calculator Suite",
+ "intro": "A comprehensive collection of interactive tools for RF, microwave, and broadcast engineering.",
+ "categories": [
+  {
+   "name": "Antenna",
+   "pages": [
+    "Antenna-Downtilt-Angle-Calculator.html",
+    "Antenna-Downtilt-Coverage-Calculator.html",
+    "Antenna-Gain-dBd-to-dBi-Calculator.html",
+    "Antenna-Near-Field-Distance-Calculator.html",
+    "Antenna-Power-Density-Calculator.html",
+    "Antenna-Radiation-Center-Calculator.html",
+    "Conical-Horn-Antenna-Gain-Calculator.html",
+    "Dipole-Antenna-Length-Calculator.html",
+    "EIRP-Calculator.html",
+    "ERP-Calculator.html",
+    "Effective-Antenna-Aperture-Calculator.html",
+    "Helical-Antenna-Design-Calculator.html",
+    "Line-of-Sight-Calculator.html",
+    "Microstrip-Patch-Antenna-Calculator.html",
+    "Parabolic-Reflector-Antenna-Calculator.html",
+    "Parabolic-Reflector-Antenna-Gain-Calculator.html",
+    "Whip-Antenna-Calculator.html"
+   ]
+  },
+  {
+   "name": "Microstrip & Waveguide",
+   "pages": [
+    "Cavity-Resonance-Frequency-Calculator.html",
+    "Circular-Waveguide-Calculator.html",
+    "Coplanar-Waveguide-Calculator.html",
+    "Differential-Microstrip-Impedance-Calculator.html",
+    "Differential-Microstrip-Impedance-Zo-Calculator.html",
+    "Embedded-Microstrip-Impedance-Calculator.html",
+    "Microstrip-Calculator.html",
+    "Microstrip-Impedance-Calculator.html",
+    "Microstrip-Mitred-Bend-Calculator.html",
+    "Microstrip-Width-Calculator.html",
+    "Quarter-Wave-Transformer-Calculator.html",
+    "Rectangular-Waveguide-Cutoff-Calculator.html",
+    "Rectangular-Waveguide-Wavelength-Calculator.html"
+   ]
+  },
+  {
+   "name": "Coaxial & Transmission Line",
+   "pages": [
+    "Coaxial-Cable-Cutoff-Frequency-Calculator.html",
+    "Coaxial-Cable-Impedance-Calculator.html",
+    "Coaxial-Cable-Loss-Calculator.html",
+    "Slot-Line-Calculator.html",
+    "TDR-Calculator.html",
+    "Transmission-Line-Loss-Calculator.html"
+   ]
+  },
+  {
+   "name": "VSWR & Impedance",
+   "pages": [
+    "Forward-Reflected-Power-to-VSWR-Calculator.html",
+    "Impedance-Matching-Calculator.html",
+    "RF-Matching-Network-Calculator.html",
+    "Reflection-Coefficient-Calculator.html",
+    "Reflection-Coefficient-to-Return-Loss-Calculator.html",
+    "Reflection-Coefficient-to-VSWR-Calculator.html",
+    "Return-Loss-to-Reflection-Coefficient-Calculator.html",
+    "Return-Loss-to-VSWR-Calculator.html",
+    "VSWR-Calculator.html",
+    "VSWR-to-Reflected-Power-Calculator.html",
+    "VSWR-to-Reflection-Coefficient-Calculator.html",
+    "VSWR-to-Return-Loss-Calculator.html"
+   ]
+  },
+  {
+   "name": "Attenuator",
+   "pages": [
+    "Balanced-Attenuator-Calculator.html",
+    "Bridged-Tee-Attenuator-Calculator.html",
+    "Pi-Attenuator-Calculator.html",
+    "RF-Attenuator-Calculators.html",
+    "Reflection-Attenuator-Calculator.html",
+    "Tee-Attenuator-Calculator.html"
+   ]
+  },
+  {
+   "name": "Radar",
+   "pages": [
+    "Doppler-Effect-Calculator.html",
+    "Maximum-Unambiguous-Range-Calculator.html",
+    "Pulse-Repetition-Frequency-Calculator.html",
+    "Radar-Blind-Speed-Calculator.html",
+    "Radar-Range-Calculator.html",
+    "Target-Gain-Factor-Calculator.html"
+   ]
+  },
+  {
+   "name": "Broadcast & Propagation",
+   "pages": [
+    "Field-Strength-dBu-to-mVm-Calculator.html",
+    "Free-Space-Path-Loss-Calculator.html",
+    "Fresnel-Zone-Calculator.html",
+    "Friis-Transmission-Calculator.html",
+    "Link-Budget-Calculator.html",
+    "Plane-Wave-Calculator.html",
+    "Radio-Horizon-Calculator.html",
+    "Stacked-Bay-Array-Gain-Calculator.html",
+    "dBm-to-dBuV-Calculator.html",
+    "dBuV-to-dBm-Calculator.html"
+   ]
+  },
+  {
+   "name": "Unit Conversion",
+   "pages": [
+    "Adjacent-Channel-Interference-Ratio-Calculator.html",
+    "Adjacent-Channel-Rejection-Calculator.html",
+    "Attenuation-Constant-Calculator.html",
+    "Bluetooth-Range-Calculator.html",
+    "CRA-Calculator.html",
+    "Cascaded-Noise-Figure-Calculator.html",
+    "Channel-Capacity-Calculator.html",
+    "Delta-to-Wye-Conversion-Calculator.html",
+    "Directional-Coupler-Calculator.html",
+    "Frequency-to-Wavelength-Calculator.html",
+    "Gain-Uncertainty-Calculator.html",
+    "Hz-to-PPM-Calculator.html",
+    "IRA-Calculator.html",
+    "Inductor-Q-Factor-Calculator.html",
+    "Microwave-Band-Pass-Filter-Calculator.html",
+    "Milliwatt-to-Watt-Calculator.html",
+    "Minimum-Detectable-Signal-Calculator.html",
+    "Mixer-Spur-Calculator.html",
+    "N-Way-Power-Divider-Calculator.html",
+    "Noise-Factor-to-Noise-Figure-Calculator.html",
+    "Noise-Figure-to-Noise-Factor-Calculator.html",
+    "Noise-Figure-to-Noise-Temperature-Converter.html",
+    "Noise-Temperature-to-Noise-Figure-Converter.html",
+    "PPM-to-Hz-Calculator.html",
+    "Power-Added-Efficiency-Calculator.html",
+    "Power-Unit-Conversion-Calculator.html",
+    "Power-dBk-to-kW-Calculator.html",
+    "Quartz-Crystal-Parameter-Calculator.html",
+    "RF-Cascade-Calculator.html",
+    "RF-Phase-Noise-to-Jitter-Calculator.html",
+    "RF-Power-Ratio-Conversion-Calculator.html",
+    "RF-Transformer-Calculator.html",
+    "Reflex-Klystron-Calculator.html",
+    "Resonant-Frequency-Calculator.html",
+    "SAR-Calculator.html",
+    "SFDR-Calculator.html",
+    "SINAD-to-ENOB-Calculator.html",
+    "Skin-Depth-Calculator.html",
+    "Thermal-Noise-Power-Calculator.html",
+    "Varactor-Diode-Calculator.html",
+    "Vrms-to-dBm-Calculator.html",
+    "Watt-to-Milliwatt-Calculator.html",
+    "Watt-to-dBm-Calculator.html",
+    "Wavelength-Calculator-TEM.html",
+    "Wavelength-to-Frequency-Calculator.html",
+    "Wilkinson-Power-Divider-Calculator.html",
+    "Wye-to-Delta-Conversion-Calculator.html",
+    "dBW-to-dBm-Calculator.html",
+    "dBm-to-Vrms-Calculator.html",
+    "dBm-to-Watt-Calculator.html",
+    "dBm-to-dBW-Calculator.html",
+    "dBm-to-dBmV-Calculator.html",
+    "dBmV-to-dBm-Calculator.html"
+   ]
+  }
+ ]
+}

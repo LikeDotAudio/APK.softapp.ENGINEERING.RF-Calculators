@@ -3,7 +3,14 @@
 123 self-contained HTML calculators for RF, microwave and broadcast engineering (antennas,
 microstrip and waveguide, coax, VSWR and impedance, attenuators, radar, propagation, unit
 conversion), opened from `index.html`, with 64 Markdown write-ups of the theory beside them. The
-pages need no server, no network and no install.
+pages need no server, no network and no install. They share one shell: `shared/calc.css` (look and
+layout, the OS shell's theme in dark and light), `shared/rf.js` (the RF identities) and
+`shared/calc.js` (runtime and error banner).
+
+```bash
+npm test                          # index check + node tests (rf identities, every page in headless Chrome)
+python3 tools/build_index.py      # after adding a page: file it in catalog.json, then this writes index.html
+```
 
 - [Principles](Documentation/🏛Philosophy/PRINCIPLES.md) — the rules it keeps, and where it breaks them.
 - [Architecture](Documentation/🧩Manual and Artifacts/ARCHITECTURE.md) — how it is opened, its parts, and what a page does with an input.

@@ -4,105 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TDR Calculator</title>
-    <style>
-        :root {
-            --bg-dark: #0f172a;
-            --card-bg: #1e293b;
-            --card-border: #334155;
-            --accent-blue: #38bdf8;
-            --accent-cyan: #22d3ee;
-            --accent-amber: #f59e0b;
-            --accent-rose: #f43f5e;
-            --accent-emerald: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-        }
-
-        body {
-            font-family: system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            margin: 0;
-            padding: 2rem;
-            line-height: 1.5;
-        }
-
-        .header { margin-bottom: 2rem; }
-
-        .description-box {
-            border-left: 4px solid var(--accent-blue);
-            background: rgba(56, 189, 248, 0.1);
-            padding: 1rem 1.5rem;
-            margin-bottom: 2rem;
-            border-radius: 0 0.5rem 0.5rem 0;
-        }
-
-        .grid-layout {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 2rem;
-        }
-
-        .card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 0.75rem;
-            padding: 1.5rem;
-        }
-
-        .control-group { margin-bottom: 1.5rem; }
-        .control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
-        .control-inputs { display: flex; gap: 1rem; align-items: center; }
-
-        input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
-        input[type="number"], select {
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-            padding: 0.5rem;
-            border-radius: 0.25rem;
-            width: 100px;
-        }
-        select { width: 100%; margin-bottom: 1rem; }
-
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .kpi-cell {
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            padding: 1rem;
-            border-radius: 0.5rem;
-            text-align: center;
-        }
-        .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.25rem; }
-        .kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); }
-
-        .canvas-wrapper {
-            width: 100%;
-            aspect-ratio: 4/3;
-            background: var(--bg-dark);
-            border-radius: 0.5rem;
-            border: 1px solid var(--card-border);
-            overflow: hidden;
-        }
-        canvas { width: 100%; height: 100%; }
-
-        .formula-box {
-            margin-top: 2rem;
-            padding: 1rem;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 0.5rem;
-            text-align: center;
-            font-family: monospace;
-            font-size: 1.25rem;
-        }
-    </style>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
+<style>
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex-grow: 1; }
+input[type="number"] { width: 100px; }
+select { width: 100px; }
+select { width: 100%; }
+.kpi-grid { grid-template-columns: repeat(2, 1fr); }
+.canvas-wrapper { width: 100%; aspect-ratio: 4/3; overflow: hidden; }
+</style>
 </head>
 <body>
     <div class="header">
@@ -185,8 +97,11 @@
         d = (v × t) / 2 &nbsp; | &nbsp; v = c × VF &nbsp; | &nbsp; c ≈ 299,792,458 m/s
     </div>
 
-    <script>
-        const c = 299792458; // m/s
+    <!-- calc:notes --><p class="calc-notes"><a href="TDR-Calculator.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
+<script>
+        const c = RF.C; // m/s
         
         function bindControls(id) {
             const slider = document.getElementById(id + '-slider');

@@ -14,23 +14,27 @@ needs a server. Each page works alone and can be bookmarked.
 
 | Part | File | What it holds |
 | :-- | :-- | :-- |
-| Index | `index.html` | Eight categories (Antenna 17, Microstrip & Waveguide 13, Coaxial & Transmission Line 6, VSWR & Impedance 12, Attenuator 6, Radar 6, Broadcast & Propagation 10, Unit Conversion 53), one card per page. |
-| Calculator pages | `*-Calculator.html`, `*-Converter.html`, `RF-Attenuator-Calculators.html`, `Wavelength-Calculator-TEM.html` | 123 self-contained pages: controls, KPI cells, a canvas drawing, the formula. |
-| Write-ups | `*-Calculator.md` | 64 Markdown pages of theory, derivations and worked examples; not linked from the pages. |
-| Generator | `generate_calculators.py` | The page template and the definitions of nine VSWR / return-loss / reflection-coefficient pages. |
-| Launcher manifest | `display.json` | Name, icon, description, `entry: index.html`. |
+| Index | `index.html` (generated) | Written by `tools/build_index.py` from `catalog.json`: eight categories, one card per page titled by the page's `<title>`, counts counted, a "theory notes" link where a note exists. |
+| Catalog | `catalog.json` | Which category each page is filed under. |
+| Shared shell | `shared/calc.css`, `shared/calc.js`, `shared/rf.js` | The look and layout (in `@layer calc`, theme tokens from the OS shell with fallbacks), the generated pages' runtime and the error banner, the RF identities. |
+| Calculator pages | `*-Calculator.html`, `*-Converter.html`, `RF-Attenuator-Calculators.html`, `Wavelength-Calculator-TEM.html` | 123 pages: controls, KPI cells, a canvas drawing, the formula; each `<style>` holds only its exceptions to the shell. |
+| Write-ups | `<page>.md` | 64 Markdown pages of theory; 62 paired with a page (linked from it and its card), 2 without a calculator yet. |
+| Generator | `generate_calculators.py` | Nine VSWR / return-loss / reflection-coefficient pages as data on `Calc.mount`; runs `tools/build_index.py` after writing. |
+| Tests | `package.json`, `tests/` | `npm test`: index check, `rf.test.mjs` (known values), `pages.test.mjs` (every page links the shell; in headless Chrome every page runs clean at its defaults; known answers). |
+| Launcher manifest | `display.json` | `id`, `name`, `icon`, `group`, `kind`, `class`, `entry`, `tech`, `app`, `description` like the sibling softapps. |
 
 ## Data flow
 
 1. **Open.** The browser loads `index.html` and follows a card to a calculator page.
-2. **Build the controls.** A generated page reads its inline `config.controls` and `config.kpis`
-   and creates a slider and number box per control and a cell per KPI. Hand-written pages have the
-   controls in the markup.
-3. **Compute.** On every input change the page clamps the value, calls `compute(state)` and writes
-   each KPI.
-4. **Draw.** `draw(ctx, w, h, state, result)` redraws the canvas (a standing-wave envelope, a
-   curve with the current point, a network sketch).
-5. **Regenerate (developer only).** `python3 generate_calculators.py` fills the template for the
-   nine pages it defines and writes them beside itself (`base_dir` is the script's own folder).
+2. **Shell.** The page links `shared/calc.css` (and the OS palette when served by the OS), then
+   loads `shared/rf.js` and `shared/calc.js` before its own script.
+3. **Build the controls.** A generated page hands its `config` to `Calc.mount`, which creates a
+   slider and number box per control and a cell per KPI; hand-written pages have them in markup.
+4. **Compute.** On every input change the page clamps the value, computes (through `RF.*` where a
+   relation is shared) and writes each KPI.
+5. **Draw.** The page redraws its canvas on the scope screen.
+6. **Regenerate (developer only).** `python3 generate_calculators.py` writes the nine pages and
+   then `tools/build_index.py`; `python3 tools/build_index.py` alone after adding a page to
+   `catalog.json`.
 
 No page reads or writes the bus, calls an HTTP endpoint, stores anything or fetches a file.

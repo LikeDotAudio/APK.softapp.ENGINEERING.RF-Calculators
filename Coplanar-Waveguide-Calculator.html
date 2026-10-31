@@ -4,42 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CPW Impedance Calculator</title>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
 <style>
-:root {
-  --bg-dark: #0f172a;
-  --card-bg: #1e293b;
-  --card-border: #334155;
-  --accent-blue: #38bdf8;
-  --accent-cyan: #22d3ee;
-  --accent-amber: #f59e0b;
-  --accent-rose: #f43f5e;
-  --accent-emerald: #10b981;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-}
+/* this page's own: the shared shell is shared/calc.css */
 * { box-sizing: border-box; }
-body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin:0; padding: 20px; line-height: 1.5; }
-.header { margin-bottom: 20px; }
-.header h1 { margin: 0 0 10px 0; color: var(--accent-cyan); }
-.desc-box { border-left: 4px solid var(--accent-blue); padding: 15px; background: rgba(56, 189, 248, 0.05); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
-.desc-box p { margin: 0; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
-.card h3 { margin-top: 0; color: var(--text-main); border-bottom: 1px solid var(--card-border); padding-bottom: 10px; margin-bottom: 20px; }
-.control-group { margin-bottom: 15px; }
-.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9em; color: var(--text-muted); }
-.control-input { display: flex; gap: 15px; align-items: center; }
-input[type=range] { flex: 1; accent-color: var(--accent-blue); }
-input[type=number] { width: 100px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px; border-radius: 4px; font-family: monospace; font-size: 1em; }
-input[type=number]:focus { outline: none; border-color: var(--accent-blue); }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
-.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); text-align: center; }
-.kpi-label { font-size: 0.85em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
-.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); font-weight: bold; }
-.canvas-wrapper { width: 100%; height: 350px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
-canvas { width: 100%; height: 100%; display: block; }
-.formula { margin-top: 20px; padding: 15px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); font-family: monospace; color: var(--accent-amber); text-align: center; overflow-x: auto; white-space: pre; }
+input[type="range"] { flex: 1; }
+input[type="number"] { width: 100px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.kpi-label { text-transform: uppercase; }
+.canvas-wrapper { width: 100%; height: 350px; position: relative; overflow: hidden; }
+.formula { overflow-x: auto; white-space: pre; }
 </style>
 </head>
 <body>
@@ -123,6 +99,8 @@ Z₀ = (30π / √εeff) × K(k')/K(k)
         </div>
     </div>
 </div>
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 
 const canvas = document.getElementById('visCanvas');
@@ -200,7 +178,7 @@ function update() {
     
     const eeff = 1 + (er - 1)/2 * (Kk3/Kk1);
     const z0 = 30 * Math.PI / Math.sqrt(eeff) * (1/Kk1);
-    const vp = 299792458 / Math.sqrt(eeff) / 1e6; // in Mm/s
+    const vp = RF.C / Math.sqrt(eeff) / 1e6; // in Mm/s
     
     setKpi('z0', z0, 'Ω');
     setKpi('eeff', eeff, '');

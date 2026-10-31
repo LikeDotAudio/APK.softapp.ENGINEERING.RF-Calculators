@@ -4,41 +4,37 @@ ENGINEERING.RF-Calculators exists so that an engineer on the bench can answer an
 (a VSWR, a path loss, a microstrip width, an attenuator's resistors, a unit conversion) from the
 same OS that runs the plant, without a network connection and without installing anything. It is
 123 static calculator pages, an index that links every one of them, 64 Markdown write-ups
-of the theory behind them, and a Python script that generated the first nine pages.
+of the theory behind them, one shared shell they all stand on (`shared/`), and the tools that
+write the index and nine of the pages.
 
 ## The rules it keeps
 
-1. **One page, one calculator, nothing to install.** Every page is a single `.html` file with its
-   CSS and JavaScript inline. No page loads a script or stylesheet from another file or another
-   host (no `<script src=` and no `https://` in any page).
-2. **Every page is reachable from the index.** `index.html` links all 123 calculator pages, grouped
-   in eight categories (first card at `index.html:47`); each link resolves to a file in this folder,
-   and no page is left unlisted.
-3. **Inputs cannot leave their range.** In the generated pages each control is a slider and a
-   number box kept in step, and a typed value is clamped to the control's `min`/`max` before it is
-   used (`generate_calculators.py:172`-`generate_calculators.py:180`).
-4. **The calculation and the drawing are data, the page is a template.** A generated page is the
-   template (`generate_calculators.py:6`) filled with a `config` of controls and KPIs
-   (`generate_calculators.py:123`) and two functions, `compute` and `draw`, which `update` calls on
-   every change (`generate_calculators.py:212`).
-5. **The formula is shown, not hidden.** Each page prints the formula it evaluates under the
-   controls (`generate_calculators.py:118`); the hand-written pages keep the same layout.
-6. **One palette.** The generator and the index share the same dark colour tokens on `:root`
-   (`generate_calculators.py:13`, `index.html:8`).
+1. **Nothing to install, nothing to fetch from outside.** Every page is a static `.html` file that
+   works from the folder, from `file:` or behind the OS. Its only loads are this folder's own
+   `shared/calc.css`, `shared/rf.js` and `shared/calc.js`, plus the shell palette
+   `/FrontEnd/shared/apk-palette.css`, which is optional (absent on `file:`, the fallbacks in
+   `calc.css` stand in). No `https://` in any page.
+2. **One shell.** `shared/calc.css` is the look and layout every page shares, in `@layer calc`, so
+   a page's own `<style>` only states its exceptions (and always wins). `shared/calc.js` is the
+   generated pages' runtime (`Calc.mount`) and shows any error a page throws on the page.
+3. **One rule per relation.** VSWR ↔ |Γ| ↔ return loss ↔ mismatch loss, dBm ↔ W ↔ dBW ↔ Vrms ↔
+   dBmV ↔ dBµV and c live once in `shared/rf.js` (`window.RF`), pinned by `tests/rf.test.mjs`.
+4. **Every page is reachable from the index, and the index is generated.** `tools/build_index.py`
+   writes `index.html` from `catalog.json` and each page's `<title>`; a page filed nowhere fails
+   `--check`. A page with a theory note (`<page>.md`) links it.
+5. **Inputs cannot leave their range.** Slider and number box are kept in step and a typed value is
+   clamped to `min`/`max` (`shared/calc.js`).
+6. **The formula is shown, not hidden.** Each page prints the formula it evaluates.
+7. **The shell's theme.** Chrome follows the APK.audio tokens (`--surface`, `--border`, `--text`…)
+   in dark and light; the plot is a dark scope screen in both, because the traces are drawn in
+   bright literal colours.
 
 ## Where it breaks them
 
-- The generator holds only 9 of the 123 pages (`generate_calculators.py:231`, ending
-  `generate_calculators.py:728`) and prints a hard-coded "Generated 9 calculators"
-  (`generate_calculators.py:742`). The other 114 pages are hand-written copies of the same layout,
-  so a fix to the template does not reach them.
-- `index.html` is a hand-kept list: every card and every category count (`index.html:45` and the
-  seven after it) is typed in. A new page is invisible until someone edits the index.
-- Fourteen Markdown write-ups have no page of the same name (for example
-  `Capacitive-Reactance-Calculator.md`, `Wavelength-Calculator.md`, `Power-Divider-Calculator.md`),
-  and two pair up only by a different suffix: `Noise-Figure-to-Noise-Temperature-Calculator.md`
-  beside `Noise-Figure-to-Noise-Temperature-Converter.html`, and the same for the reverse. No page
-  or index links any `.md`; they are served as raw text.
-- `display.json` carries a `category` key that neither OS reader of `display.json` reads (their key lists are at `PODS/POD.THIN/WEB.OsApi/SRC/server.py:2746`).
-- Nothing tests the calculations. A wrong formula shows a wrong number with no error.
-- No page has a light theme; the colours are fixed dark.
+- The 114 hand-written pages keep their own JavaScript (each builds its controls and draws its
+  canvas its own way); only the nine generated pages run on `Calc.mount`. Their shared look and the
+  shared relations are one source; their behaviour is per page.
+- Two theory notes have no calculator yet (`Capacitive-Reactance-Calculator.md`,
+  `Inductive-Reactance-Calculator.md`); the index lists them under "Theory notes".
+- Formula tests cover the shared relations and every page's defaults (no error, no NaN), not every
+  page's own formula.

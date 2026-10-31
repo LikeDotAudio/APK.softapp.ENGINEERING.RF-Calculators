@@ -1,7 +1,14 @@
 {
+  "id": "Engineering_RF_Calculators",
   "name": "RF Engineering Calculators",
-  "category": "ENGINEERING",
   "icon": "📡",
+  "group": "Engineering",
+  "subGroup": "RF Calculators",
+  "kind": "web",
+  "class": "execution",
+  "entry": "index.html",
+  "tech": "web",
+  "app": "APK:Softapps/HARDWARE_AND_NETWORK/ENGINEERING.RF-Calculators/index.html",
   "description": "A comprehensive suite of interactive HTML calculators for RF, microwave, and broadcast engineering.",
-  "entry": "index.html"
+  "autostart": false
 }

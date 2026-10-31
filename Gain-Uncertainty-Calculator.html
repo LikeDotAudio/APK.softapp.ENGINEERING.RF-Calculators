@@ -4,25 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gain Uncertainty Calculator</title>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
 <style>
-:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --accent-rose: #f43f5e; --text-main: #f8fafc; --text-muted: #94a3b8; }
-body { margin: 0; padding: 20px; font-family: sans-serif; background: var(--bg-dark); color: var(--text-main); }
-.description-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; }
-.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
-.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
-.control-group { margin-bottom: 20px; }
-.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
-.control-input { display: flex; gap: 10px; align-items: center; }
-input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
-input[type="number"] { width: 90px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
-.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
-.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
-.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
-.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex-grow: 1; }
+input[type="number"] { width: 90px; }
+.kpi-grid { grid-template-columns: 1fr 1fr; }
 .canvas-wrapper { width: 100%; aspect-ratio: 4/3; }
-canvas { width: 100%; height: 100%; }
-.formula-section { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -63,6 +52,8 @@ canvas { width: 100%; height: 100%; }
   <p><code>U_max (dB) = 20 * log10(1 + |&Gamma;s| * |&Gamma;L|)</code></p>
   <p><code>U_min (dB) = 20 * log10(1 - |&Gamma;s| * |&Gamma;L|)</code></p>
 </div>
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 function sync(id, val) {
   document.getElementById(id + '-slider').value = val;
@@ -73,8 +64,8 @@ function calculate() {
   const vswrs = parseFloat(document.getElementById('vswrs-num').value);
   const vswrl = parseFloat(document.getElementById('vswrl-num').value);
   
-  const gs = (vswrs - 1) / (vswrs + 1);
-  const gl = (vswrl - 1) / (vswrl + 1);
+  const gs = RF.gammaFromVswr(vswrs);
+  const gl = RF.gammaFromVswr(vswrl);
   
   const mult = gs * gl;
   const umax = 20 * Math.log10(1 + mult);

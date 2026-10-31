@@ -4,136 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Microwave Band-Pass Filter Calculator</title>
-    <style>
-        :root {
-            --bg-dark: #0f172a;
-            --card-bg: #1e293b;
-            --card-border: #334155;
-            --accent-blue: #38bdf8;
-            --accent-cyan: #22d3ee;
-            --accent-amber: #f59e0b;
-            --accent-rose: #f43f5e;
-            --accent-emerald: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-        }
-        body {
-            font-family: system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            margin: 0;
-            padding: 2rem;
-            line-height: 1.5;
-        }
-        .header {
-            margin-bottom: 2rem;
-        }
-        .header h1 {
-            color: var(--accent-cyan);
-            margin: 0 0 0.5rem 0;
-        }
-        .description-box {
-            border-left: 4px solid var(--accent-blue);
-            background-color: var(--card-bg);
-            padding: 1rem;
-            margin-bottom: 2rem;
-            border-radius: 0 0.5rem 0.5rem 0;
-        }
-        .grid-split {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 2rem;
-        }
-        .card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 0.5rem;
-            padding: 1.5rem;
-        }
-        .control-group {
-            margin-bottom: 1.5rem;
-        }
-        .control-header {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 0.5rem;
-            font-size: 0.875rem;
-            color: var(--text-muted);
-        }
-        .input-row {
-            display: flex;
-            gap: 1rem;
-            align-items: center;
-        }
-        input[type="range"] {
-            flex: 1;
-            accent-color: var(--accent-blue);
-        }
-        input[type="number"] {
-            width: 80px;
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-            padding: 0.25rem 0.5rem;
-            border-radius: 0.25rem;
-        }
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-        }
-        .kpi-cell {
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            padding: 1rem;
-            border-radius: 0.5rem;
-            text-align: center;
-        }
-        .kpi-label {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            margin-bottom: 0.5rem;
-        }
-        .kpi-value {
-            font-family: monospace;
-            font-size: 1.25rem;
-            color: var(--accent-emerald);
-        }
-        .canvas-wrapper {
-            width: 100%;
-            aspect-ratio: 16/9;
-            background: var(--bg-dark);
-            border-radius: 0.5rem;
-            overflow: hidden;
-            margin-top: 1rem;
-        }
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        .formula-section {
-            margin-top: 2rem;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            padding: 1rem;
-            border-radius: 0.5rem;
-        }
-        .formula-section code {
-            color: var(--accent-amber);
-            font-size: 1.1rem;
-        }
-        select {
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-            padding: 0.25rem 0.5rem;
-            border-radius: 0.25rem;
-            width: 100%;
-            margin-bottom: 1rem;
-        }
-    </style>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
+<style>
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex: 1; }
+input[type="number"] { width: 80px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.canvas-wrapper { width: 100%; aspect-ratio: 16/9; overflow: hidden; }
+select { width: 100%; }
+</style>
 </head>
 <body>
 
@@ -234,6 +114,8 @@
     <p><strong>Fractional Bandwidth:</strong> <code>Δ = (f₂ - f₁) / f₀ = BW_percent / 100</code></p>
 </div>
 
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 function sync(id, val) {
     document.getElementById(id + 'Range').value = val;

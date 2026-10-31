@@ -4,80 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Whip Antenna Calculator</title>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
 <style>
-:root {
-  --bg-dark: #0f172a;
-  --card-bg: #1e293b;
-  --card-border: #334155;
-  --accent-blue: #38bdf8;
-  --accent-cyan: #22d3ee;
-  --accent-amber: #f59e0b;
-  --accent-rose: #f43f5e;
-  --accent-emerald: #10b981;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-}
-body {
-  background-color: var(--bg-dark);
-  color: var(--text-main);
-  font-family: system-ui, -apple-system, sans-serif;
-  margin: 0;
-  padding: 2rem;
-  box-sizing: border-box;
-}
-*, *:before, *:after {
-  box-sizing: inherit;
-}
-.container { max-width: 1200px; margin: 0 auto; }
-.header { margin-bottom: 2rem; }
-.header h1 { margin: 0 0 0.5rem 0; color: var(--accent-blue); }
-.header p { margin: 0; color: var(--text-muted); }
-.desc-box {
-  background: rgba(56, 189, 248, 0.1);
-  border-left: 4px solid var(--accent-blue);
-  padding: 1rem;
-  margin-bottom: 2rem;
-  border-radius: 0 0.5rem 0.5rem 0;
-  line-height: 1.5;
-}
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
-@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
-.card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-}
-.control-group { margin-bottom: 1.5rem; }
-.control-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
-.control-header label { font-weight: 500; color: var(--text-main); }
-.control-input-wrapper { display: flex; align-items: center; gap: 1rem; }
-input[type="range"] { flex: 1; accent-color: var(--accent-cyan); cursor: pointer; }
-input[type="number"] {
-  width: 100px;
-  background: var(--bg-dark);
-  border: 1px solid var(--card-border);
-  color: var(--text-main);
-  padding: 0.5rem;
-  border-radius: 0.25rem;
-  font-family: monospace;
-}
-input[type="number"]:focus { outline: none; border-color: var(--accent-blue); }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-top: auto; padding-top: 1.5rem; }
-.kpi-cell {
-  background: var(--bg-dark);
-  border: 1px solid var(--card-border);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  text-align: center;
-}
-.kpi-label { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.5rem; }
-.kpi-value { font-family: monospace; font-size: 1.25rem; color: var(--accent-cyan); font-weight: bold; }
-.canvas-wrapper { width: 100%; flex: 1; min-height: 400px; background: var(--bg-dark); border-radius: 0.5rem; border: 1px solid var(--card-border); overflow: hidden; position: relative; }
-canvas { width: 100%; height: 100%; display: block; }
-.formula-section { margin-top: 2rem; background: var(--card-bg); padding: 1.5rem; border-radius: 0.5rem; border: 1px solid var(--card-border); font-family: monospace; text-align: center; color: var(--accent-amber); font-size: 1.25rem; }
+/* this page's own: the shared shell is shared/calc.css */
+body { box-sizing: border-box; }
+*, *:before, *:after { box-sizing: inherit; }
+.card { display: flex; flex-direction: column; }
+input[type="range"] { flex: 1; }
+input[type="number"] { width: 100px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.canvas-wrapper { width: 100%; flex: 1; min-height: 400px; overflow: hidden; position: relative; }
 </style>
 </head>
 <body>
@@ -129,6 +66,9 @@ canvas { width: 100%; height: 100%; display: block; }
     L = 71.25 / f(MHz) meters
   </div>
 </div>
+<!-- calc:notes --><p class="calc-notes"><a href="Whip-Antenna-Calculator.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 
     function sync(id, value) {

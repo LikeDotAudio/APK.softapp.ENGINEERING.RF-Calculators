@@ -1,0 +1,165 @@
+/* Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+   MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+
+   calc.css — THE CALCULATOR SHELL, ONCE. Every page links it first:
+       <link rel="stylesheet" href="shared/calc.css">
+       <link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
+   and keeps in its own <style> only what is its own (a layout the others do not
+   share, a widget only it has). A fix to the look of a card, a slider, a KPI or
+   the formula strip is made here and reaches all 123 calculators.
+
+   Everything here is in @layer calc, so a page's own (unlayered) rule always
+   wins, whatever its order or specificity: the page states exceptions, this
+   file states the rule.
+
+   THEME. The page chrome follows the APK.audio shell's tokens (apk-palette.css,
+   served by the OS and apk.audio at /FrontEnd/shared/): --surface,
+   --surface-raised, --border, --text, --text-muted. Opened on its own (file:,
+   any static host) those are absent and the fallbacks below give the same
+   dark / light pair. The plot area is a scope screen: it stays dark in both
+   themes (--scope-bg), because the pages draw their traces in bright literal
+   colours on it. The accents are the data colours; in light they darken so a
+   KPI still reads on paper. */
+
+@layer calc {
+  :root {
+    color-scheme: dark light;
+    --bg-dark: var(--surface, #0f172a);
+    --card-bg: var(--surface-raised, #1e293b);
+    --card-border: var(--border, #334155);
+    --text-main: var(--text, #f8fafc);
+    --text-muted: #94a3b8;
+    --scope-bg: #0f172a;
+    --scope-border: #334155;
+    --accent-blue: #38bdf8;
+    --accent-cyan: #22d3ee;
+    --accent-amber: #f59e0b;
+    --accent-rose: #f43f5e;
+    --accent-emerald: #10b981;
+    --accent-purple: #a78bfa;
+    --tint-blue: rgba(56, 189, 248, 0.1);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg-dark: var(--surface, #f8fafc);
+      --card-bg: var(--surface-raised, #ffffff);
+      --card-border: var(--border, #cbd5e1);
+      --text-main: var(--text, #0f172a);
+      --text-muted: #475569;
+      --accent-blue: #0369a1;
+      --accent-cyan: #0e7490;
+      --accent-amber: #b45309;
+      --accent-rose: #be123c;
+      --accent-emerald: #047857;
+      --accent-purple: #6d28d9;
+      --tint-blue: rgba(3, 105, 161, 0.08);
+    }
+  }
+
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    margin: 0;
+    padding: 2rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 600px) { body { padding: 1rem; } }
+
+  .container { max-width: 1200px; width: 100%; margin: 0 auto; }
+
+  /* the title block */
+  .header, header { margin-bottom: 2rem; }
+  h1, .header h1, header h1 { color: var(--accent-blue); margin: 0 0 0.5rem 0; }
+  .header p, header p { color: var(--text-muted); margin: 0; }
+
+  /* what the calculator is for */
+  .description-box, .desc-box, .description {
+    border-left: 4px solid var(--accent-blue);
+    background-color: var(--tint-blue);
+    padding: 1rem;
+    margin-bottom: 2rem;
+    border-radius: 0 0.5rem 0.5rem 0;
+    line-height: 1.5;
+  }
+  .desc-box p, .description-box p { margin: 0; }
+
+  /* controls | visualisation */
+  .grid-split, .grid, .grid-layout, .grid-container {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;
+  }
+  @media (max-width: 768px) {
+    .grid-split, .grid, .grid-layout, .grid-container { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+  }
+  .card h2, .card h3 { margin-top: 0; color: var(--text-main); }
+
+  /* one control: its label, a slider and a number box */
+  .control-group { margin-bottom: 1.5rem; }
+  .control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+  .control-header label { font-weight: 500; color: var(--text-main); }
+  .control-input, .control-input-wrapper, .control-inputs, .control-input-group, .input-row, .input-group, .input-wrapper {
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .control-input input[type="range"], .control-input-wrapper input[type="range"], .input-row input[type="range"], .input-group input[type="range"] { flex: 1; }
+  input[type="range"] { accent-color: var(--accent-cyan); cursor: pointer; }
+  input[type="number"], select {
+    background-color: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    color: var(--text-main);
+    padding: 0.5rem;
+    border-radius: 0.25rem;
+    font-family: monospace;
+    font-size: 1rem;
+  }
+  input[type="number"]:focus, select:focus { outline: none; border-color: var(--accent-blue); }
+
+  /* the results */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .kpi-cell {
+    background-color: var(--bg-dark);
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    text-align: center;
+  }
+  .kpi-label { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem; }
+  .kpi-value { font-family: monospace; font-size: 1.25rem; font-weight: bold; color: var(--accent-cyan); }
+
+  /* the plot: a dark scope screen in both themes */
+  .canvas-wrapper {
+    background-color: var(--scope-bg);
+    border: 1px solid var(--scope-border);
+    border-radius: 0.5rem;
+  }
+  canvas { display: block; width: 100%; height: 100%; background-color: var(--scope-bg); border-radius: 0.5rem; }
+
+  /* the formula strip */
+  .formula-section, .formula-box, .formula {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-top: 2rem;
+    font-family: monospace;
+    font-size: 1.25rem;
+    text-align: center;
+    color: var(--accent-emerald);
+  }
+  .formula-section code { color: var(--accent-amber); }
+
+  /* calc.js: an error a page threw, said on the page instead of a frozen KPI */
+  .calc-error {
+    position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 10;
+    background: var(--accent-rose); color: #fff; padding: 0.75rem 1rem; border-radius: 0.5rem;
+    font-family: monospace; font-size: 0.875rem;
+  }
+  .calc-notes { margin-top: 1.5rem; font-size: 0.875rem; color: var(--text-muted); text-align: center; }
+  .calc-notes a { color: var(--accent-blue); }
+}

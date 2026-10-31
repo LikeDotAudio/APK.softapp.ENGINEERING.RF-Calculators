@@ -4,128 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TEM Wavelength Calculator</title>
-    <style>
-        :root {
-            --bg-dark: #0f172a;
-            --card-bg: #1e293b;
-            --card-border: #334155;
-            --accent-blue: #38bdf8;
-            --accent-cyan: #22d3ee;
-            --accent-amber: #f59e0b;
-            --accent-rose: #f43f5e;
-            --accent-emerald: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-        }
-        body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            font-family: system-ui, -apple-system, sans-serif;
-            margin: 0;
-            padding: 2rem;
-            line-height: 1.5;
-        }
-        .header {
-            margin-bottom: 2rem;
-        }
-        h1 {
-            color: var(--accent-blue);
-            margin-top: 0;
-        }
-        .description-box {
-            border-left: 4px solid var(--accent-blue);
-            background: rgba(56, 189, 248, 0.1);
-            padding: 1rem;
-            margin-bottom: 2rem;
-            border-radius: 0 4px 4px 0;
-        }
-        .grid-split {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 2rem;
-        }
-        @media (max-width: 768px) {
-            .grid-split {
-                grid-template-columns: 1fr;
-            }
-        }
-        .card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
-            padding: 1.5rem;
-        }
-        .control-group {
-            margin-bottom: 1.5rem;
-        }
-        .control-header {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 0.5rem;
-        }
-        .input-wrapper {
-            display: flex;
-            gap: 1rem;
-            align-items: center;
-        }
-        input[type="range"] {
-            flex: 1;
-            accent-color: var(--accent-cyan);
-        }
-        input[type="number"] {
-            width: 80px;
-            background: var(--bg-dark);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-            padding: 0.25rem 0.5rem;
-            border-radius: 4px;
-        }
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 1rem;
-            margin-top: 2rem;
-        }
-        .kpi-cell {
-            background: rgba(0,0,0,0.2);
-            padding: 1rem;
-            border-radius: 6px;
-            border: 1px solid var(--card-border);
-        }
-        .kpi-label {
-            color: var(--text-muted);
-            font-size: 0.875rem;
-            margin-bottom: 0.5rem;
-        }
-        .kpi-value {
-            font-family: monospace;
-            font-size: 1.25rem;
-            color: var(--accent-cyan);
-        }
-        .formula-section {
-            margin-top: 2rem;
-            padding: 1rem;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
-            text-align: center;
-            font-family: monospace;
-            color: var(--accent-amber);
-            font-size: 1.1rem;
-        }
-        .canvas-wrapper {
-            width: 100%;
-            height: 400px;
-            background: var(--bg-dark);
-            border-radius: 4px;
-            overflow: hidden;
-            position: relative;
-        }
-        canvas {
-            width: 100%;
-            height: 100%;
-        }
-    </style>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
+<style>
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex: 1; }
+input[type="number"] { width: 80px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.canvas-wrapper { width: 100%; height: 400px; overflow: hidden; position: relative; }
+</style>
 </head>
 <body>
     <div class="header">
@@ -155,8 +42,11 @@
         &lambda; = c / f, &lambda;_medium = c / (f * &radic;&epsilon;r)
     </div>
 
-    <script>
-        const c = 299792458; // Speed of light
+    <!-- calc:notes --><p class="calc-notes"><a href="Wavelength-Calculator-TEM.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
+<script>
+        const c = RF.C; // Speed of light
         
         
         const controls = [

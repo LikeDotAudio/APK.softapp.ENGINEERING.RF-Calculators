@@ -4,31 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pulse Repetition Frequency Calculator</title>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
 <style>
-:root {
-  --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155;
-  --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b;
-  --accent-rose: #f43f5e; --accent-emerald: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8;
-}
-body { background: var(--bg-dark); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
-.header { margin-bottom: 20px; }
-.description-box { border-left: 4px solid var(--accent-blue); padding: 10px 15px; background: rgba(56, 189, 248, 0.1); margin-bottom: 20px; border-radius: 0 8px 8px 0; }
-.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
-.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
-.control-group { margin-bottom: 15px; }
-.control-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; color: var(--text-muted); }
-.input-row { display: flex; gap: 10px; align-items: center; }
-input[type="range"] { flex-grow: 1; accent-color: var(--accent-blue); }
-input[type="number"] { width: 90px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--card-border); padding: 5px; border-radius: 4px; }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
-.kpi-cell { background: var(--bg-dark); padding: 15px; border-radius: 6px; border: 1px solid var(--card-border); }
-.kpi-label { font-size: 0.8em; color: var(--text-muted); margin-bottom: 5px; }
-.kpi-value { font-family: monospace; color: var(--accent-cyan); font-size: 1.25em; font-weight: bold; }
-.canvas-wrapper { width: 100%; height: 300px; background: var(--bg-dark); border-radius: 6px; border: 1px solid var(--card-border); position: relative; }
-canvas { width: 100%; height: 100%; display: block; }
-.formula-section { margin-top: 20px; background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--card-border); text-align: center; }
-.formula { font-family: monospace; font-size: 1.2em; color: var(--accent-amber); margin: 5px 0;}
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex-grow: 1; }
+input[type="number"] { width: 90px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.canvas-wrapper { width: 100%; height: 300px; position: relative; }
 </style>
 </head>
 <body>
@@ -81,6 +64,9 @@ canvas { width: 100%; height: 100%; display: block; }
   <div class="formula">Duty = PW \times PRF</div>
   <div class="formula">P_{avg} = P_{peak} \times Duty</div>
 </div>
+<!-- calc:notes --><p class="calc-notes"><a href="Pulse-Repetition-Frequency-Calculator.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 const priSlide = document.getElementById('pri-slide'), priNum = document.getElementById('pri-num'), priVal = document.getElementById('pri-val');
 const pwSlide = document.getElementById('pw-slide'), pwNum = document.getElementById('pw-num'), pwVal = document.getElementById('pw-val');

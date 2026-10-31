@@ -4,25 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fresnel Zone Calculator</title>
+<link rel="stylesheet" href="shared/calc.css">
+<link rel="stylesheet" href="/FrontEnd/shared/apk-palette.css">
 <style>
-:root { --bg-dark: #0f172a; --card-bg: #1e293b; --card-border: #334155; --accent-blue: #38bdf8; --accent-cyan: #22d3ee; --accent-amber: #f59e0b; --text-main: #f8fafc; --text-muted: #94a3b8; }
-body { margin: 0; padding: 20px; font-family: sans-serif; background: var(--bg-dark); color: var(--text-main); }
-.description-box { border-left: 4px solid var(--accent-blue); background: rgba(56,189,248,0.1); padding: 15px; margin-bottom: 20px; }
-.grid-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-@media (max-width: 768px) { .grid-split { grid-template-columns: 1fr; } }
-.card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
-.control-group { margin-bottom: 20px; }
-.control-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
-.control-input { display: flex; gap: 10px; align-items: center; }
-input[type="range"] { flex-grow: 1; accent-color: var(--accent-cyan); }
-input[type="number"] { width: 90px; background: var(--bg-dark); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 15px; margin-top: 20px; }
-.kpi-cell { background: var(--bg-dark); border: 1px solid var(--card-border); padding: 15px; border-radius: 6px; text-align: center; }
-.kpi-label { color: var(--text-muted); font-size: 0.9em; margin-bottom: 5px; }
-.kpi-value { font-family: monospace; font-size: 1.5em; color: var(--accent-cyan); }
+/* this page's own: the shared shell is shared/calc.css */
+input[type="range"] { flex-grow: 1; }
+input[type="number"] { width: 90px; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
 .canvas-wrapper { width: 100%; aspect-ratio: 4/3; }
-canvas { width: 100%; height: 100%; }
-.formula-section { margin-top: 20px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 20px; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -67,6 +56,9 @@ canvas { width: 100%; height: 100%; }
   <h3>Formula</h3>
   <p><code>r = 17.32 * sqrt((d1 * d2) / (f * D))</code> [where r is in meters, d1, d2, D in km, f in GHz]</p>
 </div>
+<!-- calc:notes --><p class="calc-notes"><a href="Fresnel-Zone-Calculator.md">Theory notes for this calculator</a></p><!-- /calc:notes -->
+<script src="shared/rf.js"></script>
+<script src="shared/calc.js"></script>
 <script>
 function sync(id, val) {
   document.getElementById(id + '-slider').value = val;
