@@ -33,3 +33,6 @@ This folder is the OS Launch Pad's "RF Engineering Calculators" softapp, carried
 - **Manifest aligned** — `display.json` now has `id`, `group`, `subGroup`, `kind`, `class`, `tech`, `app`, `autostart` like the sibling softapps; `category` dropped. The Launch Pad snapshot (`OS/system/project-apps.json`) gains `app` on regeneration (handoff filed).
 - **The shell's theme** — page chrome reads the APK.audio tokens (`--surface`, `--surface-raised`, `--border`, `--text`, `--text-muted` from `/FrontEnd/shared/apk-palette.css`) in dark and light, with fallbacks when opened alone; the plot stays a dark scope screen in both themes (the traces are bright literals); accents darken in light. Verified by screenshots in both schemes.
 - **Notes paired** — 12 of the 14 orphan notes renamed to their page's name (`git mv`, history kept); 62 notes are linked from their page (`<!-- calc:notes -->`, written by `build_index.py`) and their index card; the 2 with no calculator yet are listed under "Theory notes" on the index.
+
+## Releases
+- **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
