@@ -54,6 +54,8 @@ template = """<!DOCTYPE html>
     </div>
     <script src="shared/rf.js"></script>
     <script src="shared/calc.js"></script>
+    <script src="vendor/apk-contracts/apk-contracts.global.js"></script>
+    <script src="vendor/apk-softapp/apk-softapp.js"></script>
     <script>
         const config = {config_json};
 

@@ -519,5 +519,19 @@
     </div>
   </section>
 </div>
+<script src="vendor/apk-contracts/apk-contracts.global.js"></script>
+<script src="vendor/apk-softapp/apk-softapp.js"></script>
+<script>
+  window.APKSoftapp && APKSoftapp.describe({
+    name: document.title,
+    does: 'The index of the RF calculators: pick one to open it. Every calculator runs in the page; nothing is saved or sent.',
+    inputs: [{ name: 'Calculator list', from: 'catalog.json, written into this page by tools/build_index.py', kind: 'file' }],
+    outputs: [{ name: 'The calculator you pick', to: 'opens in this window', kind: 'page' }],
+    controls: [{ name: 'Calculator title', how: 'click to open that calculator' },
+               { name: 'theory notes', how: 'click to read the formula behind a calculator' },
+               { name: '? on a calculator', how: 'lists its own inputs, results and controls (F1)' }],
+    problems: ['http_not_found', 'script_error'],
+  });
+</script>
 </body>
 </html>

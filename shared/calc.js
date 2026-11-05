@@ -13,9 +13,21 @@
      into #controls and the KPI cells into #kpis, sizes #vizCanvas to its
      wrapper at the device pixel ratio, and recomputes on every input.
    - An error a page throws is shown on the page (.calc-error) instead of
-     leaving a KPI frozen on its last value; tests/pages.test.mjs reads it. */
+     leaving a KPI frozen on its last value; tests/pages.test.mjs reads it.
+     With the SDK loaded (vendor/apk-softapp, the two tags after this one) it
+     is drawn as what happened / why / do this inside that same box.
+   - The ? help (F1): each page's inputs (its labelled controls), outputs (its
+     KPI cells and the plot) and controls, read from the page itself once it
+     has loaded, through APKSoftapp.describe. */
 (function () {
   'use strict';
+
+  // calc.js shows a page's errors itself (.calc-error); the SDK, loaded after
+  // this file, must not draw a second card for the same error.
+  window.APK_SOFTAPP_GUARD = false;
+
+  const FIX = ['Move the control you changed last back to a value inside its slider range.',
+    'Reload the page to start again from the defaults.'];
 
   function showError(msg) {
     if (!document.body) return;
@@ -26,8 +38,49 @@
       box.setAttribute('role', 'alert');
       document.body.appendChild(box);
     }
+    const S = window.APKSoftapp;
+    if (S && S.showProblem) {
+      S.showProblem('script_error', { into: box, subject: document.title, detail: `This calculator hit an error: ${msg}`, fix: FIX });
+      return;
+    }
     box.textContent = `This calculator hit an error: ${msg}`;
   }
+
+  const textOf = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+
+  /* What this page reads, writes and lets you do — from its own DOM. */
+  function describePage() {
+    const S = window.APKSoftapp;
+    if (!S || !S.describe) return;
+    const inputs = [];
+    const seen = new Set();
+    for (const g of document.querySelectorAll('.control-group, .input-group, .form-group')) {
+      const name = textOf(g.querySelector('label'));
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      const field = g.querySelector('input[type="number"], input, select');
+      const unit = textOf(g.querySelector('.control-header span, .unit'));
+      const range = field && field.min !== '' && field.max !== '' ? `${field.min} to ${field.max}` : '';
+      inputs.push({ name, from: [unit, range].filter(Boolean).join(', ') || 'typed or dragged here', kind: 'value' });
+    }
+    const outputs = [...document.querySelectorAll('.kpi-label')].map((l) => ({ name: textOf(l), to: 'shown on this page', kind: 'value' }));
+    if (document.querySelector('canvas')) outputs.push({ name: 'Plot', to: 'drawn from the inputs, on this page', kind: 'image' });
+    const does = textOf(document.querySelector('.description-box p, .description-box, .description, .header p'));
+    S.describe({
+      name: document.title,
+      does: does || 'An RF calculator: change an input and every result updates at once. Nothing is saved or sent anywhere.',
+      inputs,
+      outputs,
+      controls: [
+        { name: 'Slider', how: 'drag to change a value inside its range' },
+        { name: 'Number box', how: 'type an exact value; the slider follows' },
+        { name: 'Theory link', how: "where a page has one, opens the formula's notes" },
+      ],
+      problems: ['bad_input', 'out_of_range', 'script_error'],
+    });
+  }
+  if (document.readyState === 'complete') setTimeout(describePage, 0);
+  else window.addEventListener('load', describePage);
   window.addEventListener('error', (e) => showError(e.message || String(e.error)));
   window.addEventListener('unhandledrejection', (e) => showError(String(e.reason)));
 
