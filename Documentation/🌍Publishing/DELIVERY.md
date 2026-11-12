@@ -34,5 +34,14 @@ This folder is the OS Launch Pad's "RF Engineering Calculators" softapp, carried
 - **The shell's theme** — page chrome reads the APK.audio tokens (`--surface`, `--surface-raised`, `--border`, `--text`, `--text-muted` from `/FrontEnd/shared/apk-palette.css`) in dark and light, with fallbacks when opened alone; the plot stays a dark scope screen in both themes (the traces are bright literals); accents darken in light. Verified by screenshots in both schemes.
 - **Notes paired** — 12 of the 14 orphan notes renamed to their page's name (`git mv`, history kept); 62 notes are linked from their page (`<!-- calc:notes -->`, written by `build_index.py`) and their index card; the 2 with no calculator yet are listed under "Theory notes" on the index.
 
+## Delivered 2026-11-11 – 2026-11-12
+
+From this repository's own commits (the commit message is the record):
+
+- vendor: apk-contracts web bundle refreshed from contracts/generated/web (report.ts: LogLine + ProblemRecord, System/Problems family) (`2d5d3b1`)
+- vendor/apk-softapp: re-vendored — every problem card is reported through the SDK (ROAD-3695 step 2) (`cb5b68d`)
+- vendor: apk-contracts web bundle refreshed from contracts/generated/web (five report codes, ROAD-3695; unit-gate, ROAD-3684) (`0d51863`)
+- re-vendor apk-contracts web bundle: contracts 2.4.0 retires APK.audio/Tests/{suite} (ROAD-3729) (`dff62d2`)
+
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
