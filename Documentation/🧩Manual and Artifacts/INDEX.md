@@ -8,5 +8,6 @@ How to use it and how it is built.
 | Page | What |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | ENGINEERING.RF-Calculators architecture |
+| [INTERFACES.md](INTERFACES.md) | APK.softapp.ENGINEERING.RF-Calculators — interfaces and deployment |
 | [SMOKE.md](SMOKE.md) | Smoke test — ENGINEERING.RF-Calculators |
 <!-- /wiki:index -->
